@@ -33,11 +33,11 @@ router.get("/app-download.apk", async (req, res): Promise<void> => {
   }
 
   try {
-    // Resolve Expo's stable artifact URL server-side, then send the browser
-    // directly to the signed APK CDN URL to avoid Silk's multi-hop redirect.
+    // Resolve Expo's stable artifact URL with GET so the signed URL can be used
+    // for the browser's GET download, then skip Expo's extra redirect for Silk.
     const artifactResponse = await fetch(
       `https://api.expo.dev/v2/artifacts/eas/${artifactId}`,
-      { method: "HEAD", redirect: "manual" },
+      { method: "GET", redirect: "manual" },
     );
     const downloadUrl = artifactResponse.headers.get("location");
     if (!downloadUrl) {
