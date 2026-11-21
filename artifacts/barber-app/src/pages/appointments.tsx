@@ -266,11 +266,14 @@ export default function Appointments() {
   const editComboTimeDiscount = editBestTimeCombo?.timeDiscountMinutes ?? 0;
   const editCombinedPrice = Math.max(0, editCombinedPriceRaw - editComboDiscountAmount);
   const editCombinedDuration = Math.max(5, editCombinedDurationRaw - editComboTimeDiscount);
+  const editScheduledDuration = editSelectedServices.length > 0
+    ? settings?.smartSlots
+      ? Math.max(5, editCombinedDuration - 5)
+      : editCombinedDuration
+    : editTarget?.serviceDuration ?? 0;
 
   const editAvailabilityParams = {
-    ...(editSelectedServices.length === 1
-      ? { serviceId: editSelectedServices[0]!.id }
-      : { serviceDuration: editSelectedServices.length > 1 ? editCombinedDuration : editTarget?.serviceDuration ?? 0 }),
+    serviceDuration: editScheduledDuration,
     date: editDateStr,
     ...(editTarget?.barberId != null ? { barberId: editTarget.barberId } : {}),
   };
@@ -465,14 +468,14 @@ export default function Appointments() {
   const comboTimeDiscount = bestTimeCombo?.timeDiscountMinutes ?? 0;
   const combinedPrice = Math.max(0, combinedPriceRaw - comboDiscountAmount);
   const combinedDuration = Math.max(5, combinedDurationRaw - comboTimeDiscount);
+  const scheduledDuration = settings?.smartSlots
+    ? Math.max(5, combinedDuration - 5)
+    : combinedDuration;
 
-  const availabilityServiceId = selectedServices.length === 1 ? (selectedServices[0]?.id ?? 0) : 0;
   const availabilityEnabled = isCreateOpen && selectedServices.length > 0;
 
   const availabilityParams = {
-    ...(selectedServices.length === 1
-      ? { serviceId: availabilityServiceId }
-      : { serviceDuration: combinedDuration }),
+    serviceDuration: scheduledDuration,
     date: formDateStr,
     ...(formData.barberId ? { barberId: Number(formData.barberId) } : {}),
   };
@@ -562,7 +565,7 @@ export default function Appointments() {
           if (apiErr?.status === 409) {
             // Refresh slots — a concurrent booking probably grabbed this time.
             queryClient.invalidateQueries({
-              queryKey: getGetAvailabilityQueryKey({ date: formDateStr, serviceId: availabilityServiceId }),
+              queryKey: getGetAvailabilityQueryKey(availabilityParams),
             });
             toast({
               variant: "destructive",
@@ -889,7 +892,9 @@ export default function Appointments() {
                     <Label>Serviço</Label>
                     {selectedServices.length > 0 && (
                       <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-                        {combinedDuration} min · {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(combinedPrice)}
+                        {settings?.smartSlots && scheduledDuration < combinedDuration
+                          ? `${combinedDuration} → ${scheduledDuration} min (modo inteligente)`
+                          : `${scheduledDuration} min`} · {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(combinedPrice)}
                         {bestCombo && (
                           <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: "hsl(38 92% 58% / 0.15)", color: "hsl(38 92% 58%)" }}>
                             combo
@@ -1586,7 +1591,9 @@ export default function Appointments() {
                 </div>
                 {editSelectedServices.length > 1 && (
                   <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-                    Total: {editCombinedDuration} min · {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(editCombinedPrice)}
+                    Total: {settings?.smartSlots && editScheduledDuration < editCombinedDuration
+                      ? `${editCombinedDuration} → ${editScheduledDuration} min (modo inteligente)`
+                      : `${editScheduledDuration} min`} · {new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(editCombinedPrice)}
                     {editBestCombo && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: "hsl(38 92% 58% / 0.15)", color: "hsl(38 92% 58%)" }}>
                         combo

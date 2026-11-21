@@ -1025,7 +1025,7 @@ export default function Settings() {
             <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
               <div>
                 <p className="text-sm font-medium">Modo inteligente</p>
-                <p className="text-xs text-muted-foreground">Horários espaçados pela duração do serviço escolhido</p>
+                <p className="text-xs text-muted-foreground">Horários ajustados pela duração do serviço, com até 5 min de economia</p>
               </div>
               <Switch checked={formData.smartSlots} onCheckedChange={(v) => setFormData({ ...formData, smartSlots: v })} />
             </div>

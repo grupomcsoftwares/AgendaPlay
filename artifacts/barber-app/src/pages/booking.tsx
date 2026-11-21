@@ -975,6 +975,9 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   // Price and time benefits can come from different matching combos.
   const comboTimeDiscount = bestTimeCombo?.timeDiscountMinutes ?? 0;
   const totalDuration = Math.max(5, totalDurationRaw - comboTimeDiscount);
+  const scheduledDuration = settings?.smartSlots
+    ? Math.max(5, totalDuration - 5)
+    : totalDuration;
 
   // For percentage combos, apply the discount only to the services that are
   // part of the combo — not to every selected service. A fixed-value combo
@@ -1271,14 +1274,14 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   const availabilityParams = {
     ...(shopId ? { shopId } : {}),
     date: dateKey,
-    serviceDuration: totalDuration,
+    serviceDuration: scheduledDuration,
     ...(availabilityBarberId ? { barberId: availabilityBarberId } : {}),
   };
   const { data: availability, isFetching: loadingSlots } = useGetAvailability(
     availabilityParams,
     { query: {
       queryKey: getGetAvailabilityQueryKey(availabilityParams),
-      enabled: step === 3 && totalDuration > 0 && !pickingBarber && !isBookingDateClosed(formData.date),
+      enabled: step === 3 && scheduledDuration > 0 && !pickingBarber && !isBookingDateClosed(formData.date),
     } }
   );
   const joinWaitlist = useJoinWaitlist();
@@ -2108,7 +2111,9 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                   <div className="flex items-center justify-between text-xs pt-1 border-t" style={{ borderColor: "hsl(0 0% 14%)" }}>
                     <span className="text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" /> Total</span>
                     <span style={{ color: AMBER, fontWeight: 700 }}>
-                      {totalDuration} min · R$ {totalPrice.toFixed(2).replace(".", ",")}
+                      {settings?.smartSlots && scheduledDuration < totalDuration
+                        ? `${totalDuration} → ${scheduledDuration} min (modo inteligente)`
+                        : `${scheduledDuration} min`} · R$ {totalPrice.toFixed(2).replace(".", ",")}
                     </span>
                   </div>
                 </div>

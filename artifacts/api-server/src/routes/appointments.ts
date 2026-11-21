@@ -16,6 +16,7 @@ import {
   creditPendingPixLoyaltyPoints,
 } from "../lib/pixLoyalty.js";
 import { applyAppointmentLoyaltyOutcome } from "../lib/appointmentLoyaltyOutcome.js";
+import { getScheduledServiceDuration } from "../lib/smartSlotDuration.js";
 import {
   ListAppointmentsQueryParams,
   CreateAppointmentBody,
@@ -339,7 +340,10 @@ export async function resolveAuthoritativeBooking(
   let price = totalBasePrice;
   let duration = totalBaseDuration;
   const [settings] = await db
-    .select({ combosEnabled: settingsTable.combosEnabled })
+    .select({
+      combosEnabled: settingsTable.combosEnabled,
+      smartSlots: settingsTable.smartSlots,
+    })
     .from(settingsTable)
     .where(eq(settingsTable.userId, shopId))
     .limit(1);
@@ -374,6 +378,7 @@ export async function resolveAuthoritativeBooking(
     }
     if (timeCombo) duration = Math.max(5, totalBaseDuration - timeCombo.timeDiscountMinutes);
   }
+  duration = getScheduledServiceDuration(duration, settings?.smartSlots === true);
   return {
     serviceId: requestedIds.length === 1 ? requestedIds[0]! : null,
     serviceIds: requestedIds,
