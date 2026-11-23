@@ -50,8 +50,7 @@
     "react-native-svg": "15.12.1",
     "react-native-web": "^0.21.0",
     "typescript": "~5.9.2",
-    "zod": "catalog:",
-    "zod-validation-error": "^3.4.0"
+    "zod": "catalog:"
   },
   "dependencies": {
     "expo": "~54.0.37",

@@ -202,7 +202,7 @@ router.post("/barbers", requireActiveAuth, async (req, res): Promise<void> => {
     }).returning();
     if (serviceIds && serviceIds.length > 0) {
       await tx.insert(barberServicesTable).values(
-        serviceIds.map((sid) => ({ barberId: b.id, serviceId: sid })),
+        serviceIds.map((sid: number) => ({ barberId: b.id, serviceId: sid })),
       );
     }
     return b;
@@ -260,7 +260,7 @@ router.patch("/barbers/:id", requireActiveAuth, async (req, res): Promise<void> 
       await tx.delete(barberServicesTable).where(eq(barberServicesTable.barberId, b.id));
       if (serviceIds.length > 0) {
         await tx.insert(barberServicesTable).values(
-          serviceIds.map((sid) => ({ barberId: b.id, serviceId: sid })),
+          serviceIds.map((sid: number) => ({ barberId: b.id, serviceId: sid })),
         );
       }
     }

@@ -138,12 +138,12 @@ router.post("/services", requireActiveAuth, async (req, res): Promise<void> => {
     }).returning();
     if (barberIds && barberIds.length > 0) {
       await tx.insert(barberServicesTable).values(
-        barberIds.map((bid) => ({ barberId: bid, serviceId: s.id })),
+        barberIds.map((bid: number) => ({ barberId: bid, serviceId: s.id })),
       );
     }
     if (dayPricing && dayPricing.length > 0) {
       await tx.insert(serviceDayPricingTable).values(
-        dayPricing.map((dp) => ({
+        dayPricing.map((dp: { dayOfWeek: number; price: number }) => ({
           serviceId: s.id,
           userId,
           dayOfWeek: dp.dayOfWeek,
@@ -230,7 +230,7 @@ router.patch("/services/:id", requireActiveAuth, async (req, res): Promise<void>
       await tx.delete(barberServicesTable).where(eq(barberServicesTable.serviceId, s.id));
       if (barberIds.length > 0) {
         await tx.insert(barberServicesTable).values(
-          barberIds.map((bid) => ({ barberId: bid, serviceId: s.id })),
+          barberIds.map((bid: number) => ({ barberId: bid, serviceId: s.id })),
         );
       }
     }
@@ -238,7 +238,7 @@ router.patch("/services/:id", requireActiveAuth, async (req, res): Promise<void>
       await tx.delete(serviceDayPricingTable).where(eq(serviceDayPricingTable.serviceId, s.id));
       if (dayPricing.length > 0) {
         await tx.insert(serviceDayPricingTable).values(
-          dayPricing.map((dp) => ({
+          dayPricing.map((dp: { dayOfWeek: number; price: number }) => ({
             serviceId: s.id,
             userId,
             dayOfWeek: dp.dayOfWeek,

@@ -127,7 +127,7 @@ router.patch("/settings", requireActiveAuth, async (req, res): Promise<void> => 
     clientReengagementConfig: parsed.data.clientReengagementConfig
       ? normalizeClientReengagementConfig(parsed.data.clientReengagementConfig)
       : parsed.data.clientReengagementConfig,
-    serviceExclusions: parsed.data.serviceExclusions?.map((item) => ({
+    serviceExclusions: parsed.data.serviceExclusions?.map((item: { services: [number, number]; enabled: boolean }) => ({
       ...item,
       services: [item.services[0], item.services[1]] as [number, number],
     })),
