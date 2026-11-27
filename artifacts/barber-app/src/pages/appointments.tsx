@@ -30,7 +30,7 @@ import {
   type Appointment,
 } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Calendar as CalendarIcon, Plus, Check, Play, X, Trash2, Pencil, Printer, MessageCircle, MessageSquare, AlertTriangle, ShieldCheck, Ban, UsersRound } from "lucide-react";
+import { Calendar as CalendarIcon, Plus, Check, Play, X, Trash2, Pencil, Printer, MessageCircle, MessageSquare, AlertTriangle, ShieldCheck, Ban } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -43,6 +43,12 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
+import { FamilyGroupIcon } from "@/components/family-group-icon";
+import {
+  extractResponsiblePhone,
+  familyGroupPhone,
+  familyGroupPhones,
+} from "@/lib/familyGroupIndicator";
 
 type SubscriberMonthlyUsage = {
   id: number;
@@ -56,19 +62,6 @@ type SubscriberMonthlyUsage = {
 const INITIAL_FORM = { clientId: "new", clientName: "", clientLastName: "", clientPhone: "", serviceIds: [] as string[], time: "", barberId: "" };
 const INITIAL_EDIT = { date: new Date(), time: "" };
 const WEEKDAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
-
-function FamilyAppointmentBadge() {
-  return (
-    <span
-      className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300"
-      title="Agendamento para familiar"
-      aria-label="Agendamento para familiar"
-    >
-      <UsersRound className="h-3.5 w-3.5" aria-hidden="true" />
-      Familiar
-    </span>
-  );
-}
 
 function isEmbeddedMobileView() {
   return typeof window !== "undefined" &&
@@ -122,6 +115,16 @@ export default function Appointments() {
       ),
     [appointments, pendingPaymentAppointments],
   );
+  const relatedFamilyPhones = useMemo(
+    () => familyGroupPhones([...(appointments ?? []), ...(pendingPaymentAppointments ?? [])]),
+    [appointments, pendingPaymentAppointments],
+  );
+  const familyPhoneForAppointment = (appointment: Appointment) =>
+    familyGroupPhone(appointment, relatedFamilyPhones);
+  const familyIconForAppointment = (appointment: Appointment) => {
+    const phone = familyPhoneForAppointment(appointment);
+    return phone ? <FamilyGroupIcon phone={phone} /> : null;
+  };
 
   const { data: services } = useListServices(undefined, { query: { queryKey: getListServicesQueryKey() } });
   const { data: clients } = useListClients({}, { query: { queryKey: getListClientsQueryKey({}) } });
@@ -598,13 +601,6 @@ export default function Appointments() {
     );
   };
 
-  /** Extrai o telefone guardado nas notes (formato "Tel: XXXXX.") */
-  const extractPhoneFromNotes = (notes: string | null | undefined): string => {
-    if (!notes) return "";
-    const m = notes.match(/Tel:\s*([\d\s()\-+.]+)/);
-    return m ? (m[1] ?? "").replace(/\D/g, "") : "";
-  };
-
   const sendWhatsAppReminder = (apt: Appointment) => {
     // 1) Tenta pelo cadastro do cliente
     let client = apt.clientId ? clients?.find((c) => c.id === apt.clientId) : undefined;
@@ -612,7 +608,7 @@ export default function Appointments() {
       client = clients?.find((c) => c.name.trim().toLowerCase() === apt.clientName.trim().toLowerCase());
     }
     // 2) Fallback: extrai o telefone das notes (agendado por responsável)
-    const phoneRaw = client?.phone?.replace(/\D/g, "") || extractPhoneFromNotes(apt.notes);
+    const phoneRaw = client?.phone?.replace(/\D/g, "") || extractResponsiblePhone(apt.notes);
     if (!phoneRaw) {
       toast({ variant: "destructive", title: "Telefone não encontrado", description: "O cliente não possui telefone cadastrado." });
       return;
@@ -1195,7 +1191,7 @@ export default function Appointments() {
                 <div className="min-w-0">
                   <p className="flex items-center gap-2 truncate text-sm font-medium">
                     <span className="truncate">{apt.clientName} · {apt.serviceName}</span>
-                    {apt.bookedForAnotherPerson && <FamilyAppointmentBadge />}
+                    {familyIconForAppointment(apt)}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {format(new Date(apt.scheduledAt), "dd/MM/yyyy", { locale: ptBR })} às {format(new Date(apt.scheduledAt), "HH:mm")}
@@ -1286,7 +1282,7 @@ export default function Appointments() {
                   <div>
                     <p className="flex items-center gap-2 font-medium">
                       <span>{apt.clientName}</span>
-                      {apt.bookedForAnotherPerson && <FamilyAppointmentBadge />}
+                      {familyIconForAppointment(apt)}
                     </p>
                     <p className="text-sm text-muted-foreground">{apt.serviceName}{apt.barberName ? ` · ${apt.barberName}` : ""}</p>
                     {extractClientNote(apt.notes) && (
@@ -1396,7 +1392,7 @@ export default function Appointments() {
                       <TableCell className="font-medium">
                         <span className="inline-flex items-center gap-2">
                           {apt.clientName}
-                          {apt.bookedForAnotherPerson && <FamilyAppointmentBadge />}
+                          {familyIconForAppointment(apt)}
                         </span>
                       </TableCell>
                       <TableCell>

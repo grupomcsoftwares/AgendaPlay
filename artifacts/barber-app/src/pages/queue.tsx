@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { playServiceStart, playServiceEnd, playAlert15 } from "@/lib/sounds";
 import {
   useListQueue,
@@ -12,7 +12,7 @@ import {
   getListBarbersQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Scissors, Clock, Plus, Play, Trash2, ArrowLeft, UsersRound } from "lucide-react";
+import { Scissors, Clock, Plus, Play, Trash2, ArrowLeft } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -21,6 +21,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { orderBarbersForLiveQueue } from "./barberQueueOrdering";
+import { FamilyGroupIcon } from "@/components/family-group-icon";
+import {
+  familyGroupPhone,
+  familyGroupPhones,
+} from "@/lib/familyGroupIndicator";
 
 function LiveClock() {
   const [time, setTime] = useState(new Date());
@@ -170,6 +175,11 @@ function QueueContent() {
       refetchOnWindowFocus: true,
     },
   });
+  const relatedFamilyPhones = useMemo(() => familyGroupPhones(queue ?? []), [queue]);
+  const familyIconForEntry = (entry: NonNullable<typeof queue>[number]) => {
+    const phone = familyGroupPhone(entry, relatedFamilyPhones);
+    return phone ? <FamilyGroupIcon phone={phone} size={20} /> : null;
+  };
   const { data: services } = useListServices(undefined, { query: { queryKey: getListServicesQueryKey() } });
   const { data: barbers } = useListBarbers({ activeOnly: true }, { query: { queryKey: getListBarbersQueryKey({ activeOnly: true }) } });
   const addToQueue = useAddToQueue();
@@ -491,7 +501,7 @@ function QueueContent() {
                       <div className="min-w-0">
                         <p className="flex items-center gap-2 truncate text-2xl font-black uppercase">
                           <span className="truncate">{entry.clientName}</span>
-                          {entry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" /></span>}
+                          {familyIconForEntry(entry)}
                         </p>
                         <p className="truncate text-sm" style={{ color: "hsl(0 0% 55%)" }}>{entry.serviceName}</p>
                       </div>
@@ -585,7 +595,7 @@ function QueueContent() {
                   >
                     <span className="inline-flex items-center gap-2">
                       {currentEntry.clientName}
-                      {currentEntry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-5 w-5 text-amber-400" aria-hidden="true" /></span>}
+                      {familyIconForEntry(currentEntry)}
                     </span>
                   </h2>
                   <p style={{ color: "hsl(var(--sidebar-primary))", fontSize: "1.1em", fontWeight: 600, marginTop: "0.4em" }}>
@@ -709,7 +719,7 @@ function QueueContent() {
                 <div>
                   <h3 className="flex items-center gap-2" style={{ fontSize: "1.5em", fontWeight: 800, lineHeight: 1.1 }}>
                     <span>{nextEntry.clientName}</span>
-                    {nextEntry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" /></span>}
+                    {familyIconForEntry(nextEntry)}
                   </h3>
                   <p style={{ color: "hsl(0 0% 45%)", fontSize: "0.7em", marginTop: "0.3em" }}>
                     {nextEntry.serviceName} · {nextEntry.serviceDuration} min
@@ -837,7 +847,7 @@ function QueueContent() {
                       <div>
                         <p className="flex items-center gap-1" style={{ fontWeight: 600, fontSize: "0.73em" }}>
                           <span>{entry.clientName}</span>
-                          {entry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-3.5 w-3.5 shrink-0" style={{ color: "hsl(var(--sidebar-primary))" }} aria-hidden="true" /></span>}
+                          {familyIconForEntry(entry)}
                         </p>
                         <p style={{ color: "hsl(0 0% 40%)", fontSize: "0.62em" }}>{entry.serviceName}</p>
                         <p style={{ color: "hsl(var(--sidebar-primary))", fontSize: "0.58em" }}>
