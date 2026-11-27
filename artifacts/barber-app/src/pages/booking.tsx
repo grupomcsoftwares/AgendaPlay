@@ -1515,8 +1515,9 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
       <AppointmentChooser
         appointments={activePendingAppointments}
         onSelect={(token) => {
-          const shopParam = shopId ? `?shopId=${encodeURIComponent(shopId)}` : "";
-          setLocation(`/agendamento/${token}${shopParam}`);
+          const query = new URLSearchParams({ fromChooser: "1" });
+          if (shopId) query.set("shopId", shopId);
+          setLocation(`/agendamento/${encodeURIComponent(token)}?${query.toString()}`);
         }}
         onNewBooking={() => setLocation(`/booking?${shopId ? `shopId=${encodeURIComponent(shopId)}&` : ""}novo=1`)}
       />

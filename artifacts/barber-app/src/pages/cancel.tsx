@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useRoute, useSearch } from "wouter";
 import {
   useGetAppointmentByToken,
@@ -139,6 +139,7 @@ export default function CancelBooking() {
   const [, setLocation] = useLocation();
   const search = useSearch();
   const isNew = new URLSearchParams(search).get("novo") === "1";
+  const openedFromChooser = new URLSearchParams(search).get("fromChooser") === "1";
   const token = params?.token ?? "";
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -157,6 +158,8 @@ export default function CancelBooking() {
   });
   const [reschedDate, setReschedDate] = useState<string>(""); // YYYY-MM-DD
   const [reschedTime, setReschedTime] = useState<string>(""); // HH:MM
+  const [checkingRelatedAppointments, setCheckingRelatedAppointments] = useState(false);
+  const checkedRelatedAppointmentsFor = useRef<string | null>(null);
 
   const urlShopId = new URLSearchParams(window.location.search).get("shopId") ?? undefined;
 
@@ -340,6 +343,55 @@ export default function CancelBooking() {
     );
   };
 
+  useEffect(() => {
+    const canCheckRelatedAppointments =
+      Boolean(appointment?.cancelToken) &&
+      Boolean(shopId) &&
+      loyaltyPhone.length >= 10 &&
+      !openedFromChooser &&
+      !["cancelled", "payment_rejected", "completed", "no_show"].includes(appointment?.status ?? "");
+    if (
+      !canCheckRelatedAppointments ||
+      !appointment?.cancelToken ||
+      !shopId ||
+      checkedRelatedAppointmentsFor.current === token
+    ) {
+      return;
+    }
+
+    checkedRelatedAppointmentsFor.current = token;
+    setCheckingRelatedAppointments(true);
+    recoverAppointments.mutate(
+      { data: { shopId, phone: loyaltyPhone, verificationToken: appointment.cancelToken } },
+      {
+        onSuccess: (recovered) => {
+          const recoveredTokens = recovered
+            .map((item) => item.cancelToken)
+            .filter((value): value is string => Boolean(value));
+          if (recoveredTokens.length > 1) {
+            saveRecoveredAppointmentTokens(tokensStorageKey, legacyStorageKey, recoveredTokens);
+            setLocation(`/booking?shopId=${encodeURIComponent(shopId)}`);
+            return;
+          }
+          setCheckingRelatedAppointments(false);
+        },
+        onError: () => setCheckingRelatedAppointments(false),
+      },
+    );
+  }, [
+    appointment?.cancelToken,
+    appointment?.status,
+    checkedRelatedAppointmentsFor,
+    legacyStorageKey,
+    loyaltyPhone,
+    openedFromChooser,
+    recoverAppointments.mutate,
+    setLocation,
+    shopId,
+    token,
+    tokensStorageKey,
+  ]);
+
   const serviceDuration = appointment?.serviceDuration ?? 0;
   const maxBookingDays = Math.max(1, Math.floor(Number(settings?.maxBookingDays ?? 30)));
   const availParams = {
@@ -374,6 +426,10 @@ export default function CancelBooking() {
   }
   if (isError || !appointment) {
     return <Centered icon={<XCircle className="w-12 h-12" />} title="Agendamento não encontrado" text="O link pode ter expirado ou está incorreto." />;
+  }
+
+  if (checkingRelatedAppointments) {
+    return <Centered title="Seus agendamentos" text="Abrindo a lista para você escolher qual agendamento deseja mudar ou cancelar." />;
   }
 
   const { date, time } = formatDateTime(appointment.scheduledAt);
