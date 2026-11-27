@@ -245,6 +245,7 @@ export interface Appointment {
   /** @nullable */
   clientId?: number | null;
   clientName: string;
+  bookedForAnotherPerson: boolean;
   /** @nullable */
   serviceId?: number | null;
   serviceName: string;
@@ -280,6 +281,7 @@ export interface AppointmentInput {
   shopId?: string;
   clientId?: number;
   clientName: string;
+  bookedForAnotherPerson?: boolean;
   serviceId?: number;
   /** IDs dos serviços escolhidos quando o agendamento contém mais de um serviço. */
   serviceIds?: number[];
@@ -319,6 +321,7 @@ export interface AppointmentRecoveryInput {
 
 export interface AppointmentUpdate {
   clientName?: string;
+  bookedForAnotherPerson?: boolean;
   /** @nullable */
   serviceId?: number | null;
   serviceName?: string;
@@ -409,6 +412,7 @@ export interface QueueEntry {
   /** @nullable */
   barberName?: string | null;
   clientName: string;
+  bookedForAnotherPerson: boolean;
   serviceName: string;
   servicePrice: number;
   serviceDuration: number;

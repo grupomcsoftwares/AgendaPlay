@@ -12,6 +12,7 @@ export interface AppointmentInput {
   shopId?: string;
   clientId?: number;
   clientName: string;
+  bookedForAnotherPerson?: boolean;
   serviceId?: number;
   /** IDs dos serviços escolhidos quando o agendamento contém mais de um serviço. */
   serviceIds?: number[];

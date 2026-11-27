@@ -15,6 +15,7 @@ export interface QueueEntry {
   /** @nullable */
   barberName?: string | null;
   clientName: string;
+  bookedForAnotherPerson: boolean;
   serviceName: string;
   servicePrice: number;
   serviceDuration: number;

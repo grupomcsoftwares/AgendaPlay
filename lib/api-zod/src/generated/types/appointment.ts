@@ -14,6 +14,7 @@ export interface Appointment {
   /** @nullable */
   clientId?: number | null;
   clientName: string;
+  bookedForAnotherPerson: boolean;
   /** @nullable */
   serviceId?: number | null;
   serviceName: string;

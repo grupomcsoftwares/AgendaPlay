@@ -30,7 +30,7 @@ import {
   type Appointment,
 } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
-import { Calendar as CalendarIcon, Plus, Check, Play, X, Trash2, Pencil, Printer, MessageCircle, MessageSquare, AlertTriangle, ShieldCheck, Ban } from "lucide-react";
+import { Calendar as CalendarIcon, Plus, Check, Play, X, Trash2, Pencil, Printer, MessageCircle, MessageSquare, AlertTriangle, ShieldCheck, Ban, UsersRound } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
@@ -56,6 +56,19 @@ type SubscriberMonthlyUsage = {
 const INITIAL_FORM = { clientId: "new", clientName: "", clientLastName: "", clientPhone: "", serviceIds: [] as string[], time: "", barberId: "" };
 const INITIAL_EDIT = { date: new Date(), time: "" };
 const WEEKDAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+
+function FamilyAppointmentBadge() {
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300"
+      title="Agendamento para familiar"
+      aria-label="Agendamento para familiar"
+    >
+      <UsersRound className="h-3.5 w-3.5" aria-hidden="true" />
+      Familiar
+    </span>
+  );
+}
 
 function isEmbeddedMobileView() {
   return typeof window !== "undefined" &&
@@ -1180,7 +1193,10 @@ export default function Appointments() {
                 data-testid={`pending-payment-alert-${apt.id}`}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{apt.clientName} · {apt.serviceName}</p>
+                  <p className="flex items-center gap-2 truncate text-sm font-medium">
+                    <span className="truncate">{apt.clientName} · {apt.serviceName}</span>
+                    {apt.bookedForAnotherPerson && <FamilyAppointmentBadge />}
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {format(new Date(apt.scheduledAt), "dd/MM/yyyy", { locale: ptBR })} às {format(new Date(apt.scheduledAt), "HH:mm")}
                     {" · "}
@@ -1268,7 +1284,10 @@ export default function Appointments() {
                   </div>
                   {/* Row 2: client + service */}
                   <div>
-                    <p className="font-medium">{apt.clientName}</p>
+                    <p className="flex items-center gap-2 font-medium">
+                      <span>{apt.clientName}</span>
+                      {apt.bookedForAnotherPerson && <FamilyAppointmentBadge />}
+                    </p>
                     <p className="text-sm text-muted-foreground">{apt.serviceName}{apt.barberName ? ` · ${apt.barberName}` : ""}</p>
                     {extractClientNote(apt.notes) && (
                       <p className="text-xs mt-1 flex items-start gap-1" style={{ color: "hsl(38 92% 58%)" }}>
@@ -1375,7 +1394,10 @@ export default function Appointments() {
                         {format(new Date(new Date(apt.scheduledAt).getTime() + apt.serviceDuration * 60000), "HH:mm")}
                       </TableCell>
                       <TableCell className="font-medium">
-                        <span>{apt.clientName}</span>
+                        <span className="inline-flex items-center gap-2">
+                          {apt.clientName}
+                          {apt.bookedForAnotherPerson && <FamilyAppointmentBadge />}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <span>{apt.serviceName}</span>

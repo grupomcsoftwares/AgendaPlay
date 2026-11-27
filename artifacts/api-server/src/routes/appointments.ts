@@ -1439,6 +1439,7 @@ router.post("/appointments", async (req, res): Promise<void> => {
       serviceName: authoritative.serviceName,
       servicePrice: String(finalServicePrice),
       serviceDuration: bookingDuration,
+      bookedForAnotherPerson: parsed.data.bookedForAnotherPerson ?? false,
       scheduledAt: scheduledAtDate,
       status: awaitingPayment ? "pending_payment" : "pending",
       cancelToken: crypto.randomUUID(),
@@ -1636,7 +1637,7 @@ router.patch("/appointments/:id", requireActiveAuth, async (req, res): Promise<v
   }
   const userId = req.session.userId!;
   const updateData: Record<string, unknown> = {};
-  for (const field of ["clientName", "serviceId", "barberId", "barberName", "status", "notes"] as const) {
+  for (const field of ["clientName", "bookedForAnotherPerson", "serviceId", "barberId", "barberName", "status", "notes"] as const) {
     if (parsed.data[field] !== undefined) updateData[field] = parsed.data[field];
   }
   if (parsed.data.scheduledAt !== undefined) {

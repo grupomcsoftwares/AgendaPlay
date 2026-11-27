@@ -8,6 +8,7 @@
 
 export interface AppointmentUpdate {
   clientName?: string;
+  bookedForAnotherPerson?: boolean;
   /** @nullable */
   serviceId?: number | null;
   serviceName?: string;

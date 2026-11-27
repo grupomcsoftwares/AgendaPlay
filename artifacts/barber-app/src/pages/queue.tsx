@@ -12,7 +12,7 @@ import {
   getListBarbersQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Scissors, Clock, Plus, Play, Trash2, ArrowLeft } from "lucide-react";
+import { Scissors, Clock, Plus, Play, Trash2, ArrowLeft, UsersRound } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -489,7 +489,10 @@ function QueueContent() {
                   {entry ? (
                     <>
                       <div className="min-w-0">
-                        <p className="truncate text-2xl font-black uppercase">{entry.clientName}</p>
+                        <p className="flex items-center gap-2 truncate text-2xl font-black uppercase">
+                          <span className="truncate">{entry.clientName}</span>
+                          {entry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" /></span>}
+                        </p>
                         <p className="truncate text-sm" style={{ color: "hsl(0 0% 55%)" }}>{entry.serviceName}</p>
                       </div>
                       {entry.startedAt && <ServiceProgress startedAt={entry.startedAt} durationMinutes={entry.serviceDuration} />}
@@ -580,7 +583,10 @@ function QueueContent() {
                       overflow: "hidden",
                     }}
                   >
-                    {currentEntry.clientName}
+                    <span className="inline-flex items-center gap-2">
+                      {currentEntry.clientName}
+                      {currentEntry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-5 w-5 text-amber-400" aria-hidden="true" /></span>}
+                    </span>
                   </h2>
                   <p style={{ color: "hsl(var(--sidebar-primary))", fontSize: "1.1em", fontWeight: 600, marginTop: "0.4em" }}>
                     {currentEntry.serviceName}
@@ -701,7 +707,10 @@ function QueueContent() {
             {nextEntry ? (
               <div className="flex items-center justify-between" style={{ marginTop: "1.2em" }}>
                 <div>
-                  <h3 style={{ fontSize: "1.5em", fontWeight: 800, lineHeight: 1.1 }}>{nextEntry.clientName}</h3>
+                  <h3 className="flex items-center gap-2" style={{ fontSize: "1.5em", fontWeight: 800, lineHeight: 1.1 }}>
+                    <span>{nextEntry.clientName}</span>
+                    {nextEntry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-5 w-5 shrink-0 text-amber-400" aria-hidden="true" /></span>}
+                  </h3>
                   <p style={{ color: "hsl(0 0% 45%)", fontSize: "0.7em", marginTop: "0.3em" }}>
                     {nextEntry.serviceName} · {nextEntry.serviceDuration} min
                   </p>
@@ -826,7 +835,10 @@ function QueueContent() {
                         {idx + 1}
                       </span>
                       <div>
-                        <p style={{ fontWeight: 600, fontSize: "0.73em" }}>{entry.clientName}</p>
+                        <p className="flex items-center gap-1" style={{ fontWeight: 600, fontSize: "0.73em" }}>
+                          <span>{entry.clientName}</span>
+                          {entry.bookedForAnotherPerson && <span role="img" aria-label="Agendamento para familiar" title="Agendamento para familiar"><UsersRound className="h-3.5 w-3.5 shrink-0" style={{ color: "hsl(var(--sidebar-primary))" }} aria-hidden="true" /></span>}
+                        </p>
                         <p style={{ color: "hsl(0 0% 40%)", fontSize: "0.62em" }}>{entry.serviceName}</p>
                         <p style={{ color: "hsl(var(--sidebar-primary))", fontSize: "0.58em" }}>
                           {entry.barberName ? `Barbeiro: ${entry.barberName}` : "Sem barbeiro atribuído"}

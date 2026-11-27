@@ -89,11 +89,13 @@ function formatEntry(
   scheduledAt: Date | null = null,
   barberId: number | null = e.barberId,
   barberName: string | null = null,
+  bookedForAnotherPerson = false,
 ) {
   return {
     ...e,
     barberId,
     barberName,
+    bookedForAnotherPerson,
     servicePrice: parseFloat(e.servicePrice),
     startedAt: e.startedAt ? e.startedAt.toISOString() : null,
     scheduledAt: scheduledAt ? scheduledAt.toISOString() : null,
@@ -198,6 +200,7 @@ router.get("/queue", requireActiveAuth, async (req, res): Promise<void> => {
       scheduledAt: appointmentsTable.scheduledAt,
       appointmentBarberId: appointmentsTable.barberId,
       appointmentBarberName: appointmentsTable.barberName,
+      bookedForAnotherPerson: appointmentsTable.bookedForAnotherPerson,
       barberName: barbersTable.name,
     })
     .from(queueTable)
@@ -216,6 +219,7 @@ router.get("/queue", requireActiveAuth, async (req, res): Promise<void> => {
     r.scheduledAt,
     r.queue.barberId ?? r.appointmentBarberId,
     r.barberName ?? r.appointmentBarberName,
+    r.bookedForAnotherPerson ?? false,
   )));
 });
 

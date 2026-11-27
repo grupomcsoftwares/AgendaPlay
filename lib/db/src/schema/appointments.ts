@@ -7,6 +7,7 @@ export const appointmentsTable = pgTable("appointments", {
   userId: text("user_id").notNull().default(""),
   clientId: integer("client_id"),
   clientName: text("client_name").notNull(),
+  bookedForAnotherPerson: boolean("booked_for_another_person").notNull().default(false),
   serviceId: integer("service_id"),
   serviceName: text("service_name").notNull(),
   barberId: integer("barber_id"),

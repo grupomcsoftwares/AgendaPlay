@@ -6,6 +6,12 @@ import {
   getServiceCardPriceDisplay,
   getTotalServicePrice,
 } from "./bookingPricing";
+import {
+  familyProfilesForPhone,
+  normalizeFamilyPhone,
+  upsertFamilyProfile,
+  type FamilyProfile,
+} from "./familyProfiles";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { useQueries } from "@tanstack/react-query";
@@ -17,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Textarea } from "@/components/ui/textarea";
-import { Scissors, Calendar as CalendarIcon, CalendarClock, Clock, User, ChevronRight, ChevronLeft, DollarSign, CreditCard, Banknote, Check, Copy, X, Star, AlertTriangle, KeyRound } from "lucide-react";
+import { Scissors, Calendar as CalendarIcon, CalendarClock, Clock, User, UsersRound, ChevronRight, ChevronLeft, DollarSign, CreditCard, Banknote, Check, Copy, X, Star, AlertTriangle, KeyRound } from "lucide-react";
 
 const AMBER = "hsl(38 88% 55%)";
 const AMBER_SOFT = "hsl(38 88% 55% / 0.15)";
@@ -153,6 +159,63 @@ type StoredClientInfo = {
   lastName?: string;
   phone?: string;
 };
+
+function readFamilyProfiles(key: string): FamilyProfile[] {
+  try {
+    const saved = localStorage.getItem(key);
+    if (!saved) return [];
+    const parsed: unknown = JSON.parse(saved);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((profile): profile is FamilyProfile =>
+      typeof profile?.name === "string" &&
+      typeof profile?.lastName === "string" &&
+      typeof profile?.phone === "string" &&
+      typeof profile?.isPrimary === "boolean",
+    );
+  } catch {
+    return [];
+  }
+}
+
+function familyProfilesForContact(
+  key: string,
+  phone: string,
+  contactInfo: StoredClientInfo | null = null,
+): FamilyProfile[] {
+  const savedProfiles = familyProfilesForPhone(readFamilyProfiles(key), phone);
+  if (savedProfiles.length > 0) return savedProfiles;
+
+  const savedContact = contactInfo ?? null;
+  if (
+    !savedContact?.name?.trim() ||
+    !savedContact.lastName?.trim() ||
+    normalizeFamilyPhone(savedContact.phone ?? "") !== normalizeFamilyPhone(phone)
+  ) {
+    return [];
+  }
+  return [{
+    name: savedContact.name.trim(),
+    lastName: savedContact.lastName.trim(),
+    phone: normalizeFamilyPhone(phone),
+    isPrimary: true,
+  }];
+}
+
+function saveFamilyProfile(
+  key: string,
+  profile: FamilyProfile,
+  primaryProfile?: FamilyProfile,
+): FamilyProfile[] {
+  let profiles = readFamilyProfiles(key);
+  if (primaryProfile) profiles = upsertFamilyProfile(profiles, primaryProfile);
+  const updated = upsertFamilyProfile(profiles, profile);
+  try {
+    localStorage.setItem(key, JSON.stringify(updated));
+  } catch {
+    // Family suggestions are optional and must not block an appointment.
+  }
+  return familyProfilesForPhone(updated, profile.phone);
+}
 
 function readClientInfo(key: string): StoredClientInfo | null {
   try {
@@ -421,7 +484,10 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   // Pre-filled child name from "Agendar outro corte" flow — skips step 0
   const urlChildName = searchParams.get("cn") ?? "";
   const urlChildLastName = searchParams.get("cls") ?? "";
-  const isBookingForAnotherPerson = Boolean(urlChildName || urlChildLastName);
+  const [isFamilyAppointment, setIsFamilyAppointment] = useState(
+    Boolean(urlChildName || urlChildLastName),
+  );
+  const isBookingForAnotherPerson = isFamilyAppointment;
 
   // ── Existing-appointment redirect ──────────────────────────────────────────
   // Keep every active appointment token so a client can choose which booking
@@ -619,6 +685,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   };
 
   const clientInfoKey = `barber_client_info_${shopId ?? "public"}`;
+  const familyProfileStorageKey = `barber_family_profiles_${shopId ?? "public"}`;
 
   const [formData, setFormData] = useState<{
     serviceIds: number[];
@@ -676,6 +743,17 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
       usePlan: false,
     };
   });
+  const [familyProfiles, setFamilyProfiles] = useState<FamilyProfile[]>(() => {
+    if (adminUser) return [];
+    const saved = readClientInfo(clientInfoKey);
+    return familyProfilesForContact(familyProfileStorageKey, saved?.phone ?? "", saved);
+  });
+  const [familyPickerVisible, setFamilyPickerVisible] = useState(() => {
+    if (adminUser || urlChildName || urlChildLastName) return false;
+    const saved = readClientInfo(clientInfoKey);
+    return familyProfilesForContact(familyProfileStorageKey, saved?.phone ?? "", saved).length > 0;
+  });
+  const [addingFamilyMember, setAddingFamilyMember] = useState(false);
 
   // Sync client name from DB on mount — in case the barber edited the name in the panel.
   // Only runs when the phone is already known from localStorage (returning client).
@@ -719,6 +797,46 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
     });
   }, [clientInfoKey, formData.name, formData.lastName, formData.phone, isBookingForAnotherPerson]);
 
+  const handleSelectFamilyProfile = (profile: FamilyProfile) => {
+    setFormData((previous) => ({
+      ...previous,
+      name: profile.name,
+      lastName: profile.lastName,
+      phone: previous.phone || profile.phone,
+    }));
+    setIsFamilyAppointment(!profile.isPrimary);
+    setFamilyPickerVisible(false);
+    setAddingFamilyMember(false);
+    setStep(1);
+  };
+
+  const handleAddFamilyMember = () => {
+    setFormData((previous) => ({ ...previous, name: "", lastName: "" }));
+    setIsFamilyAppointment(true);
+    setAddingFamilyMember(true);
+  };
+
+  const handleCancelAddingFamilyMember = () => {
+    const primary = familyProfiles.find((profile) => profile.isPrimary) ?? familyProfiles[0];
+    if (primary) {
+      setFormData((previous) => ({
+        ...previous,
+        name: primary.name,
+        lastName: primary.lastName,
+      }));
+      setIsFamilyAppointment(false);
+    }
+    setAddingFamilyMember(false);
+  };
+
+  const handleContinueWithNewFamilyMember = () => {
+    if (!formData.name.trim() || !formData.lastName.trim()) return;
+    setFamilyPickerVisible(false);
+    setAddingFamilyMember(false);
+    setIsFamilyAppointment(true);
+    setStep(1);
+  };
+
   const handleBook = () => {
     if (selectedServices.length === 0) return;
     const barber = formData.barberId
@@ -737,10 +855,11 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
       { data: {
         ...(shopId ? { shopId } : {}),
         clientName: `${formData.name.trim()} ${formData.lastName.trim()}`.trim(),
-         serviceIds: selectedServices.map((service) => service.id),
+        serviceIds: selectedServices.map((service) => service.id),
         serviceName: combinedName,
         servicePrice: comboTotalPrice,
         serviceDuration: totalDuration,
+        bookedForAnotherPerson: isBookingForAnotherPerson,
         ...(barber ? { barberId: barber.id, barberName: barber.name } : {}),
         scheduledAt,
         paymentMethod: formData.paymentMethod,
@@ -761,12 +880,31 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
             setConfirmedToken(created.cancelToken);
           }
           // Persist name+phone so the client doesn't have to retype next visit
-          if (formData.name && formData.phone && !isBookingForAnotherPerson) {
-            saveClientInfo(clientInfoKey, {
-              name: formData.name,
-              lastName: formData.lastName,
-              phone: formData.phone,
-            });
+          if (formData.name && formData.phone) {
+            if (!isBookingForAnotherPerson) {
+              saveClientInfo(clientInfoKey, {
+                name: formData.name,
+                lastName: formData.lastName,
+                phone: formData.phone,
+              });
+            }
+            const savedContact = readClientInfo(clientInfoKey);
+            const primaryProfile = isBookingForAnotherPerson &&
+              savedContact?.name &&
+              savedContact.lastName
+              ? {
+                  name: savedContact.name,
+                  lastName: savedContact.lastName,
+                  phone: normalizeFamilyPhone(formData.phone),
+                  isPrimary: true,
+                }
+              : undefined;
+            setFamilyProfiles(saveFamilyProfile(familyProfileStorageKey, {
+              name: formData.name.trim(),
+              lastName: formData.lastName.trim(),
+              phone: normalizeFamilyPhone(formData.phone),
+              isPrimary: !isBookingForAnotherPerson,
+            }, primaryProfile));
           }
           // Register push subscription (collected before booking) now that we have the cancelToken
           if (pendingPushSub && created?.cancelToken && created?.scheduledAt) {
@@ -1385,6 +1523,113 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
     );
   }
 
+  if (familyPickerVisible && !adminUser) {
+    return (
+      <div className="min-h-screen bg-background text-foreground px-4 py-10 flex items-center justify-center">
+        <div className="w-full max-w-md space-y-6">
+          <div className="text-center space-y-2">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border" style={{ borderColor: AMBER, backgroundColor: AMBER_SOFT, color: AMBER }}>
+              <UsersRound className="h-8 w-8" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-bold">Quem vai cortar o cabelo?</h1>
+            <p className="text-sm text-muted-foreground">
+              Escolha você ou um familiar. O telefone continua sendo o contato do agendamento.
+            </p>
+          </div>
+
+          {addingFamilyMember ? (
+            <div className="space-y-4 rounded-2xl border border-border bg-card p-4" data-testid="family-member-form">
+              <div className="space-y-2">
+                <Label htmlFor="family-first-name">Nome</Label>
+                <Input
+                  id="family-first-name"
+                  data-testid="input-family-first-name"
+                  value={formData.name}
+                  onChange={(event) => setFormData((previous) => ({ ...previous, name: event.target.value }))}
+                  placeholder="Nome"
+                  autoFocus
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="family-last-name">Sobrenome</Label>
+                <Input
+                  id="family-last-name"
+                  data-testid="input-family-last-name"
+                  value={formData.lastName}
+                  onChange={(event) => setFormData((previous) => ({ ...previous, lastName: event.target.value }))}
+                  placeholder="Sobrenome"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Contato: {formData.phone}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <Button type="button" variant="outline" onClick={handleCancelAddingFamilyMember}>
+                  Voltar
+                </Button>
+                <Button
+                  type="button"
+                  data-testid="button-continue-family-member"
+                  disabled={!formData.name.trim() || !formData.lastName.trim()}
+                  onClick={handleContinueWithNewFamilyMember}
+                  style={{ backgroundColor: AMBER_DEEP, color: "white" }}
+                >
+                  Continuar
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3" data-testid="family-member-picker">
+              {familyProfiles.map((profile, index) => (
+                <button
+                  key={`${normalizeFamilyPhone(profile.phone)}-${profile.name}-${profile.lastName}-${index}`}
+                  type="button"
+                  data-testid={`button-family-profile-${index}`}
+                  onClick={() => handleSelectFamilyProfile(profile)}
+                  className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-amber-400"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: AMBER_SOFT, color: AMBER }}>
+                    {profile.isPrimary
+                      ? <User className="h-5 w-5" aria-hidden="true" />
+                      : <UsersRound className="h-5 w-5" aria-hidden="true" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{profile.name} {profile.lastName}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {profile.isPrimary ? "Você" : "Familiar"}
+                    </span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
+              ))}
+              <Button
+                type="button"
+                data-testid="button-add-family-member"
+                variant="outline"
+                className="h-12 w-full"
+                onClick={handleAddFamilyMember}
+              >
+                <UsersRound className="mr-2 h-4 w-4" aria-hidden="true" />
+                Agendar para outra pessoa
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full text-muted-foreground"
+                onClick={() => {
+                  setFamilyPickerVisible(false);
+                  setStep(0);
+                }}
+              >
+                Voltar aos dados de contato
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`min-h-screen bg-background text-foreground px-4 flex flex-col items-center ${isDaySelectionScreen ? "pt-6" : "pt-10"} pb-24 sm:py-10 sm:pb-10`}>
       <div className={`max-w-md w-full ${isDaySelectionScreen ? "space-y-5 sm:space-y-8" : "space-y-8"}`}>
@@ -1566,7 +1811,17 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
               disabled={!formData.name.trim() || !formData.lastName.trim() || formData.phone.replace(/\D/g, "").length < 10}
               onClick={async () => {
                 const warningShown = await checkNoShowWarning(formData.phone);
-                if (!warningShown) setStep(1);
+                if (warningShown) return;
+                const profiles = adminUser
+                  ? []
+                  : familyProfilesForContact(familyProfileStorageKey, formData.phone, readClientInfo(clientInfoKey));
+                if (profiles.length > 0) {
+                  setFamilyProfiles(profiles);
+                  setFamilyPickerVisible(true);
+                  return;
+                }
+                setIsFamilyAppointment(false);
+                setStep(1);
               }}
               className="w-full rounded-xl text-center font-semibold transition-opacity"
               style={{
