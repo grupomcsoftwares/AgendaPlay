@@ -16,7 +16,10 @@ import {
   creditPendingPixLoyaltyPoints,
 } from "../lib/pixLoyalty.js";
 import { applyAppointmentLoyaltyOutcome } from "../lib/appointmentLoyaltyOutcome.js";
-import { getScheduledServiceDuration } from "../lib/smartSlotDuration.js";
+import {
+  findAvailableSlotStarts,
+  getFlexibleSlotDuration,
+} from "../lib/smartSlotDuration.js";
 import {
   ListAppointmentsQueryParams,
   CreateAppointmentBody,
@@ -209,6 +212,10 @@ async function hasAvailablePublicSlotAfterBuffer(
   return false;
 }
 
+function formatSlotMinute(minute: number): string {
+  return `${Math.floor(minute / 60).toString().padStart(2, "0")}:${(minute % 60).toString().padStart(2, "0")}`;
+}
+
 async function getBookingWindowError(
   shopId: string,
   date: Date,
@@ -378,7 +385,6 @@ export async function resolveAuthoritativeBooking(
     }
     if (timeCombo) duration = Math.max(5, totalBaseDuration - timeCombo.timeDiscountMinutes);
   }
-  duration = getScheduledServiceDuration(duration, settings?.smartSlots === true);
   return {
     serviceId: requestedIds.length === 1 ? requestedIds[0]! : null,
     serviceIds: requestedIds,
@@ -908,7 +914,61 @@ router.get("/availability", async (req, res): Promise<void> => {
     }
   }
 
+  // Preserve the configured service duration whenever a normal slot exists.
+  // Only when the day has no full-duration opening do we expose a five-minute
+  // shorter smart-slot option that fits between existing appointments.
+  if (smartSlots && !slots.some((slot) => slot.available)) {
+    const firstFlexibleStart = firstSlotMin;
+    const normalStarts = findAvailableSlotStarts({
+      durationMinutes: duration,
+      openMinute: openMin,
+      closeMinute: closeMin,
+      lunchStartMinute: lunchStart,
+      lunchEndMinute: lunchEnd,
+      blockedIntervals: blocked,
+      firstStartMinute: firstFlexibleStart,
+      stepMinutes: 5,
+    }).filter((start) => {
+      const isBeforeCurrentMinute = nowMin >= 0 && start < nowMin;
+      const insidePublicBuffer = isPublicAvailability &&
+        nowMin >= 0 &&
+        start >= nowMin &&
+        start < nowMin + minAdvanceMinutes;
+      return !isBeforeCurrentMinute && !insidePublicBuffer;
+    });
+    const flexibleDuration = Math.max(5, duration - 5);
+    const flexibleStarts = normalStarts.length > 0 || flexibleDuration >= duration
+      ? []
+      : findAvailableSlotStarts({
+          durationMinutes: flexibleDuration,
+          openMinute: openMin,
+          closeMinute: closeMin,
+          lunchStartMinute: lunchStart,
+          lunchEndMinute: lunchEnd,
+          blockedIntervals: blocked,
+          firstStartMinute: firstFlexibleStart,
+          stepMinutes: 5,
+        }).filter((start) => {
+          const isBeforeCurrentMinute = nowMin >= 0 && start < nowMin;
+          const insidePublicBuffer = isPublicAvailability &&
+            nowMin >= 0 &&
+            start >= nowMin &&
+            start < nowMin + minAdvanceMinutes;
+          return !isBeforeCurrentMinute && !insidePublicBuffer;
+        });
+    for (const start of normalStarts.length > 0 ? normalStarts : flexibleStarts) {
+      const time = formatSlotMinute(start);
+      const existingSlot = slots.find((slot) => slot.time === time);
+      if (existingSlot) {
+        existingSlot.available = true;
+      } else {
+        slots.push({ time, available: true });
+      }
+    }
+  }
+
   const waitlistAvailable = nowMin < 0 || nowMin + duration <= closeMin;
+  slots.sort((a, b) => parseHHMM(a.time) - parseHHMM(b.time));
   res.json({ date, dayClosed: false, waitlistAvailable, slots });
 });
 
@@ -968,10 +1028,84 @@ router.post("/appointments", async (req, res): Promise<void> => {
   }
   const localDate = localYMD(scheduledAtDate);
   const startMin = parseHHMM(localHHMM(scheduledAtDate));
+  let bookingDuration = authoritative.serviceDuration;
+  let smartSlotSchedule: DaySchedule | null = null;
+  const [slotSettings] = await db
+    .select({ smartSlots: settingsTable.smartSlots })
+    .from(settingsTable)
+    .where(eq(settingsTable.userId, shopId))
+    .limit(1);
+  if (slotSettings?.smartSlots) {
+    const day = await getEffectiveDaySchedule(
+      shopId,
+      scheduledAtDate,
+      typeof parsed.data.barberId === "number" ? parsed.data.barberId : null,
+    );
+    smartSlotSchedule = day;
+    const openMin = parseHHMM(day.open);
+    const closeMin = parseHHMM(day.close);
+    const lunchStart = parseHHMM(day.lunchStart);
+    const lunchEnd = parseHHMM(day.lunchEnd);
+    const dayStart = new Date(`${localDate}T00:00:00Z`);
+    const appointments = await db
+      .select()
+      .from(appointmentsTable)
+      .where(and(
+        eq(appointmentsTable.userId, shopId),
+        gte(appointmentsTable.scheduledAt, new Date(dayStart.getTime() - 24 * 3600 * 1000)),
+        lt(appointmentsTable.scheduledAt, new Date(dayStart.getTime() + 48 * 3600 * 1000)),
+      ));
+    const blockedIntervals: Array<[number, number]> = [];
+    for (const appointment of appointments) {
+      if (!isBlockingAppointment(appointment.status)) continue;
+      if (localYMD(appointment.scheduledAt) !== localDate) continue;
+      const barberId = typeof parsed.data.barberId === "number" ? parsed.data.barberId : null;
+      if (barberId !== null && appointment.barberId !== null && appointment.barberId !== barberId) continue;
+      const appointmentStart = parseHHMM(localHHMM(appointment.scheduledAt));
+      blockedIntervals.push([appointmentStart, appointmentStart + appointment.serviceDuration]);
+    }
+    const now = new Date();
+    const nowMin = localYMD(now) === localDate ? parseHHMM(localHHMM(now)) : -1;
+    const firstNormalStart = nowMin >= 0
+      ? Math.max(
+          openMin,
+          Math.ceil((nowMin + (isAdminBooking ? 0 : PUBLIC_BOOKING_MIN_ADVANCE_MINUTES)) / 5) * 5,
+        )
+      : openMin;
+    const normalStarts = findAvailableSlotStarts({
+      durationMinutes: authoritative.serviceDuration,
+      openMinute: openMin,
+      closeMinute: closeMin,
+      lunchStartMinute: lunchStart,
+      lunchEndMinute: lunchEnd,
+      blockedIntervals,
+      firstStartMinute: firstNormalStart,
+      stepMinutes: 5,
+    }).filter((start) => {
+      const isBeforeCurrentMinute = nowMin >= 0 && start < nowMin;
+      const isInsidePublicBuffer = !isAdminBooking &&
+        nowMin >= 0 &&
+        start >= nowMin &&
+        start < nowMin + PUBLIC_BOOKING_MIN_ADVANCE_MINUTES;
+      return !isBeforeCurrentMinute && !isInsidePublicBuffer;
+    });
+    const flexibleDuration = getFlexibleSlotDuration({
+      durationMinutes: authoritative.serviceDuration,
+      smartSlotsEnabled: true,
+      requestedStartMinute: startMin,
+      hasNormalAvailableSlot: normalStarts.length > 0,
+      openMinute: openMin,
+      closeMinute: closeMin,
+      lunchStartMinute: lunchStart,
+      lunchEndMinute: lunchEnd,
+      blockedIntervals,
+    });
+    if (flexibleDuration !== null) bookingDuration = flexibleDuration;
+  }
   const bookingWindowError = await getBookingWindowError(
     shopId,
     scheduledAtDate,
-    authoritative.serviceDuration,
+    bookingDuration,
     typeof parsed.data.barberId === "number" ? parsed.data.barberId : null,
     !isAdminBooking,
   );
@@ -979,7 +1113,7 @@ router.post("/appointments", async (req, res): Promise<void> => {
     res.status(400).json({ error: bookingWindowError });
     return;
   }
-  const endMin = startMin + authoritative.serviceDuration;
+  const endMin = startMin + bookingDuration;
 
   if (typeof parsed.data.barberId === "number") {
     for (const serviceId of authoritative.serviceIds) {
@@ -1191,8 +1325,64 @@ router.post("/appointments", async (req, res): Promise<void> => {
       .select()
       .from(appointmentsTable)
       .where(and(eq(appointmentsTable.userId, shopId), gte(appointmentsTable.scheduledAt, before), lt(appointmentsTable.scheduledAt, after)));
-    const BUFFER = 0; // no gap between appointments — back-to-back booking allowed
     const incomingBarberId = parsed.data.barberId ?? null;
+    if (bookingDuration < authoritative.serviceDuration && smartSlotSchedule) {
+      const day = smartSlotSchedule;
+      const openMin = parseHHMM(day.open);
+      const closeMin = parseHHMM(day.close);
+      const lunchStart = parseHHMM(day.lunchStart);
+      const lunchEnd = parseHHMM(day.lunchEnd);
+      const currentBlocked: Array<[number, number]> = [];
+      for (const appointment of sameDay) {
+        if (!isBlockingAppointment(appointment.status)) continue;
+        if (localYMD(appointment.scheduledAt) !== localDate) continue;
+        if (incomingBarberId !== null && appointment.barberId !== null &&
+            appointment.barberId !== incomingBarberId) continue;
+        const appointmentStart = parseHHMM(localHHMM(appointment.scheduledAt));
+        currentBlocked.push([appointmentStart, appointmentStart + appointment.serviceDuration]);
+      }
+      const now = new Date();
+      const nowMin = localYMD(now) === localDate ? parseHHMM(localHHMM(now)) : -1;
+      const firstNormalStart = nowMin >= 0
+        ? Math.max(
+            openMin,
+            Math.ceil((nowMin + (isAdminBooking ? 0 : PUBLIC_BOOKING_MIN_ADVANCE_MINUTES)) / 5) * 5,
+          )
+        : openMin;
+      const hasNormalAvailableSlot = findAvailableSlotStarts({
+        durationMinutes: authoritative.serviceDuration,
+        openMinute: openMin,
+        closeMinute: closeMin,
+        lunchStartMinute: lunchStart,
+        lunchEndMinute: lunchEnd,
+        blockedIntervals: currentBlocked,
+        firstStartMinute: firstNormalStart,
+        stepMinutes: 5,
+      }).some((start) => {
+        const isBeforeCurrentMinute = nowMin >= 0 && start < nowMin;
+        const isInsidePublicBuffer = !isAdminBooking &&
+          nowMin >= 0 &&
+          start >= nowMin &&
+          start < nowMin + PUBLIC_BOOKING_MIN_ADVANCE_MINUTES;
+        return !isBeforeCurrentMinute && !isInsidePublicBuffer;
+      });
+      const verifiedDuration = getFlexibleSlotDuration({
+        durationMinutes: authoritative.serviceDuration,
+        smartSlotsEnabled: true,
+        requestedStartMinute: startMin,
+        hasNormalAvailableSlot,
+        openMinute: openMin,
+        closeMinute: closeMin,
+        lunchStartMinute: lunchStart,
+        lunchEndMinute: lunchEnd,
+        blockedIntervals: currentBlocked,
+      });
+      if (verifiedDuration !== bookingDuration) {
+        conflict = true;
+        return null;
+      }
+    }
+    const BUFFER = 0; // no gap between appointments — back-to-back booking allowed
     for (const a of sameDay) {
       if (!isBlockingAppointment(a.status)) continue;
       if (localYMD(a.scheduledAt) !== localDate) continue;
@@ -1248,7 +1438,7 @@ router.post("/appointments", async (req, res): Promise<void> => {
       serviceId: authoritative.serviceId,
       serviceName: authoritative.serviceName,
       servicePrice: String(finalServicePrice),
-      serviceDuration: authoritative.serviceDuration,
+      serviceDuration: bookingDuration,
       scheduledAt: scheduledAtDate,
       status: awaitingPayment ? "pending_payment" : "pending",
       cancelToken: crypto.randomUUID(),
