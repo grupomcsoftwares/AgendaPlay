@@ -606,14 +606,8 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   const [step, setStep] = useState<number>(() => {
     // If child name came via URL, jump straight to step 1 (no phone needed)
     if (urlChildName) return 1;
-    try {
-      const key = `barber_client_info_${shopId ?? "public"}`;
-      const saved = localStorage.getItem(key);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { name?: string; phone?: string };
-        if (parsed.name && parsed.phone) return 1;
-      }
-    } catch { /* ignore */ }
+    const saved = readClientInfo(`barber_client_info_${shopId ?? "public"}`);
+    if (saved?.name && saved.phone) return 1;
     return 0;
   });
   const [showNoShowWarning, setShowNoShowWarning] = useState(false);
