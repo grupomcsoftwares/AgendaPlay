@@ -620,7 +620,6 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   const { toast } = useToast();
 
   const [redeemedServiceIds, setRedeemedServiceIds] = useState<number[]>([]);
-  const [pointsModal, setPointsModal] = useState<{ open: boolean; serviceId: number | null; serviceName: string; servicePrice: number }>({ open: false, serviceId: null, serviceName: "", servicePrice: 0 });
 
   const [step, setStep] = useState<number>(() => {
     // If child name came via URL, jump straight to step 1 (no phone needed)
@@ -2157,9 +2156,12 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                 const effectivePrice = getEffectiveServicePrice(service, formData.date);
                 const cardPriceDisplay = getServiceCardPriceDisplay(service, formData.date, showServicePrices);
                 const isRedeemed = redeemedServiceIds.includes(service.id);
+                const servicePointsBudget = isRedeemed
+                  ? loyaltyRemainingDiscount + effectivePrice
+                  : loyaltyRemainingDiscount;
                 const canRedeemTarget = loyaltyBalance?.enabled === true &&
                   hasRedeemableService &&
-                  canRedeemPointsOnService(effectivePrice, loyaltyRemainingDiscount);
+                  canRedeemPointsOnService(effectivePrice, servicePointsBudget);
                 const hasQualifyingPaidService = hasAdditionalPaidServiceAbovePoints(
                   selectedServices.map((selectedService) => ({
                     serviceId: selectedService.id,
@@ -2329,32 +2331,45 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                         <X className="w-3 h-3" strokeWidth={3} />
                       </button>
                     )}
-                    {isSelected && canRedeemNow && !isRedeemed && (
-                      <button
-                        type="button"
-                        data-testid={`button-redeem-service-${service.id}`}
-                        onClick={() => setPointsModal({
-                          open: true,
-                          serviceId: service.id,
-                          serviceName: service.name,
-                          servicePrice: effectivePrice,
-                        })}
-                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-opacity hover:opacity-80"
-                        style={{ borderColor: `${AMBER}66`, color: AMBER, backgroundColor: `${AMBER}12` }}
-                      >
-                        <Star className="h-4 w-4" />
-                        Trocar este serviço por até R$ {Math.min(effectivePrice, loyaltyRemainingDiscount).toFixed(2).replace(".", ",")} em pontos
-                      </button>
-                    )}
-                    {isSelected && isRedeemed && (
-                      <button
-                        type="button"
-                        data-testid={`button-remove-points-${service.id}`}
-                        onClick={() => setRedeemedServiceIds((previous) => previous.filter((id) => id !== service.id))}
-                        className="mt-2 w-full rounded-xl border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
-                      >
-                        Remover desconto de pontos
-                      </button>
+                    {isSelected && canRedeemNow && (
+                      <div className="mt-3 space-y-2" data-testid={`group-payment-choice-${service.id}`}>
+                        <p className="text-xs font-medium text-muted-foreground">Como deseja pagar este serviço?</p>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            data-testid={`button-pay-normally-${service.id}`}
+                            aria-pressed={!isRedeemed}
+                            onClick={() => setRedeemedServiceIds((previous) => previous.filter((id) => id !== service.id))}
+                            className="rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors sm:text-sm"
+                            style={{
+                              borderColor: !isRedeemed ? "hsl(0 0% 38%)" : "hsl(0 0% 20%)",
+                              backgroundColor: !isRedeemed ? "hsl(0 0% 16%)" : "hsl(0 0% 9%)",
+                              color: !isRedeemed ? "hsl(0 0% 95%)" : "hsl(0 0% 65%)",
+                            }}
+                          >
+                            Pagar normalmente
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`button-redeem-service-${service.id}`}
+                            aria-pressed={isRedeemed}
+                            onClick={() => setRedeemedServiceIds((previous) => (
+                              previous.includes(service.id) ? previous : [...previous, service.id]
+                            ))}
+                            className="rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors sm:text-sm"
+                            style={{
+                              borderColor: isRedeemed ? AMBER : `${AMBER}66`,
+                              backgroundColor: isRedeemed ? AMBER : `${AMBER}12`,
+                              color: isRedeemed ? "hsl(0 0% 10%)" : AMBER,
+                            }}
+                          >
+                            Trocar por {Math.ceil(effectivePrice * (loyaltyBalance?.pointsPerRedemptionUnit ?? 0)).toLocaleString("pt-BR")} pontos ⭐
+                          </button>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          Pagando normalmente, seus pontos ficam guardados para usar depois.
+                        </p>
+                      </div>
                     )}
                   </div>
                 );
@@ -3256,71 +3271,6 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
             </div>
           )}
 
-        </div>
-      )}
-
-      {/* Points confirmation modal */}
-      {pointsModal.open && pointsModal.serviceId !== null && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center px-6"
-          style={{ backgroundColor: "hsl(0 0% 4% / 0.85)", backdropFilter: "blur(4px)" }}
-          onClick={() => setPointsModal({ open: false, serviceId: null, serviceName: "", servicePrice: 0 })}
-        >
-          <div
-            className="w-full max-w-sm rounded-2xl p-6 space-y-5"
-            style={{ backgroundColor: "hsl(0 0% 8%)", border: "1px solid hsl(0 0% 18%)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="text-center space-y-2">
-              <span style={{ fontSize: "2rem" }}>⭐</span>
-              <h3 className="text-lg font-bold">Trocar pontos por este serviço?</h3>
-              <p className="text-sm text-muted-foreground">
-                O serviço <strong>{pointsModal.serviceName}</strong> custa{" "}
-                <strong>R$ {pointsModal.servicePrice.toFixed(2).replace(".", ",")}</strong>.
-                Você usará{" "}
-                <strong>R$ {Math.min(pointsModal.servicePrice, loyaltyRemainingDiscount).toFixed(2).replace(".", ",")}</strong>{" "}
-                em pontos para pagá-lo. Mantenha também outro serviço pago acima de{" "}
-                <strong>R$ {loyaltyAvailableDiscount.toFixed(2).replace(".", ",")}</strong>.
-              </p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setPointsModal({ open: false, serviceId: null, serviceName: "", servicePrice: 0 });
-                }}
-                className="flex-1 rounded-lg py-3 text-sm font-semibold transition-opacity"
-                style={{
-                  backgroundColor: "hsl(0 0% 14%)",
-                  color: "hsl(0 0% 65%)",
-                  border: "1px solid hsl(0 0% 22%)",
-                  cursor: "pointer",
-                }}
-              >
-                Pagar normalmente
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPointsModal({ open: false, serviceId: null, serviceName: "", servicePrice: 0 });
-                  setRedeemedServiceIds(prev => (
-                    prev.includes(pointsModal.serviceId!)
-                      ? prev
-                      : [...prev, pointsModal.serviceId!]
-                  ));
-                }}
-                className="flex-1 rounded-lg py-3 text-sm font-semibold transition-opacity"
-                style={{
-                  backgroundColor: AMBER,
-                  color: "hsl(0 0% 10%)",
-                  border: "none",
-                  cursor: "pointer",
-                }}
-              >
-                Trocar por pontos ⭐
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
