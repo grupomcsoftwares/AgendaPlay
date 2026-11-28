@@ -14,6 +14,7 @@ import {
 import {
   calculateBookingLoyaltyPoints,
 } from "../lib/pixLoyalty.js";
+import { validateLoyaltyRedemptionSelection } from "../lib/loyaltyRedemption.js";
 import { reverseCancelledAppointmentLoyaltyInTx } from "../lib/appointmentLoyaltyCancellation.js";
 import { completeAppointmentAndAwardPointsInTx } from "../lib/appointmentCompletion.js";
 import { applyAppointmentLoyaltyOutcome } from "../lib/appointmentLoyaltyOutcome.js";
@@ -304,6 +305,7 @@ export async function resolveAuthoritativeBooking(
   serviceDuration: number;
   servicePrice: number;
   serviceIds: number[];
+  servicePrices: Array<{ serviceId: number; price: number }>;
 } | { error: string }> {
   const requestedIds = Array.from(new Set(
     (data.serviceIds?.length ? data.serviceIds : data.serviceId ? [data.serviceId] : [])
@@ -392,6 +394,10 @@ export async function resolveAuthoritativeBooking(
     serviceName: ordered.map((service) => service.name).join(" + "),
     serviceDuration: duration,
     servicePrice: price,
+    servicePrices: ordered.map((service) => ({
+      serviceId: service.id,
+      price: basePrices.get(service.id) ?? 0,
+    })),
   };
 }
 
@@ -1134,6 +1140,10 @@ router.post("/appointments", async (req, res): Promise<void> => {
 
   // ── Loyalty: setup, fast-path validation, authoritative discount ─────────
   const loyaltyPointsRedeemed = parsed.data.loyaltyPointsRedeemed ?? 0;
+  if (loyaltyPointsRedeemed <= 0 && parsed.data.loyaltyServiceIds?.length) {
+    res.status(400).json({ error: "Selecione pontos válidos para resgatar serviços." });
+    return;
+  }
 
   // Extract phone from notes once — used for both redemption and earning.
   const notesStr = parsed.data.notes ?? "";
@@ -1183,8 +1193,34 @@ router.post("/appointments", async (req, res): Promise<void> => {
       res.status(400).json({ error: "Pontos insuficientes para resgate" });
       return;
     }
-    // Authoritative discount: integer R$ (server-computed, not from client)
-    loyaltyDiscount = Math.floor(loyaltyPointsRedeemed / loyaltyConfig.pointsPerRedemptionUnit);
+    const availablePointsValue = Math.floor(
+      (balanceRow?.points ?? 0) / loyaltyConfig.pointsPerRedemptionUnit,
+    );
+    const redemptionServiceIds = parsed.data.loyaltyServiceIds ?? [];
+    const redemptionServiceTotal = redemptionServiceIds.reduce(
+      (total, serviceId) =>
+        total + (authoritative.servicePrices.find((service) => service.serviceId === serviceId)?.price ?? 0),
+      0,
+    );
+    // The discount is server-computed and cannot exceed the selected
+    // redemption services' authoritative prices.
+    loyaltyDiscount = Math.min(
+      loyaltyPointsRedeemed / loyaltyConfig.pointsPerRedemptionUnit,
+      redemptionServiceTotal,
+    );
+    const loyaltySelectionError = validateLoyaltyRedemptionSelection({
+      pointsRedeemed: loyaltyPointsRedeemed,
+      redemptionServiceIds,
+      selectedServiceIds: authoritative.serviceIds,
+      servicePrices: authoritative.servicePrices,
+      discountAmount: loyaltyDiscount,
+      availablePointsValue,
+      pointsPerRedemptionUnit: loyaltyConfig.pointsPerRedemptionUnit,
+    });
+    if (loyaltySelectionError) {
+      res.status(400).json({ error: loyaltySelectionError });
+      return;
+    }
   }
 
   // Final price is server-authoritative. Service and combo values come from

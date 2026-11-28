@@ -1781,6 +1781,14 @@ components:
         loyaltyPointsRedeemed:
           type: integer
           description: Points redeemed for a discount on this booking
+        loyaltyServiceIds:
+          type: array
+          items:
+            type: integer
+          description: >
+            Services being paid with points. Each must be selected and priced
+            at or below the available points value. Another selected paid
+            service must cost more than that value.
         overrideLimitConfirmed:
           type: boolean
           description: >

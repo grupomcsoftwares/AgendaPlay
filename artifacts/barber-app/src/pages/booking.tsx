@@ -7,6 +7,10 @@ import {
   getTotalServicePrice,
 } from "./bookingPricing";
 import {
+  canRedeemPointsOnService,
+  hasAdditionalPaidServiceAbovePoints,
+} from "./bookingLoyalty";
+import {
   familyProfilesForPhone,
   normalizeFamilyPhone,
   upsertFamilyProfile,
@@ -873,6 +877,9 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
         paymentMethod: formData.paymentMethod,
         notes: formData.phone ? `Tel: ${formData.phone}. ${formData.notes}` : formData.notes,
         ...(loyaltyPointsToSpend > 0 ? { loyaltyPointsRedeemed: loyaltyPointsToSpend } : {}),
+        ...(loyaltyPointsToSpend > 0 && redeemedServiceIds.length > 0
+          ? { loyaltyServiceIds: redeemedServiceIds }
+          : {}),
         ...(formData.usePlan ? { coveredByPlan: true } : {}),
         // Send serviceId for single-service bookings so server can resolve day-based pricing
         ...(selectedServices.length === 1 ? { serviceId: selectedServices[0]!.id } : {}),
@@ -1147,11 +1154,21 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
     .reduce((acc, s) => acc + getEffectiveServicePrice(s, formData.date), 0);
   // Remaining discount budget available for additional redemptions
   const loyaltyRemainingDiscount = Math.max(0, loyaltyAvailableDiscount - loyaltyAlreadyCommitted);
-  // Expiration guidance is useful only when the current balance can redeem
-  // at least one paid service the client can actually choose.
+  // Expiration guidance is useful only when a redemption target and a
+  // separate qualifying paid service exist in the catalog.
   const hasRedeemableService = loyaltyBalance?.enabled === true &&
     loyaltyAvailableDiscount > 0 &&
-    eligibleServicesAll.some(service => service.price > 0 && service.price <= loyaltyAvailableDiscount);
+    eligibleServicesAll.some((service) =>
+      canRedeemPointsOnService(getEffectiveServicePrice(service, formData.date), loyaltyAvailableDiscount) &&
+      hasAdditionalPaidServiceAbovePoints(
+        eligibleServicesAll.map((candidate) => ({
+          serviceId: candidate.id,
+          price: getEffectiveServicePrice(candidate, formData.date),
+        })),
+        service.id,
+        loyaltyAvailableDiscount,
+      ),
+    );
   // Auto-clear plan selection when loyalty is active (can't combine)
   useEffect(() => {
     if (useLoyaltyPoints && formData.usePlan) {
@@ -1188,7 +1205,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
       )
     : 0;
   const loyaltyPointsToSpend = useLoyaltyPoints && loyaltyBalance?.pointsPerRedemptionUnit
-    ? loyaltyDiscountAmount * loyaltyBalance.pointsPerRedemptionUnit
+    ? Math.ceil(loyaltyDiscountAmount * loyaltyBalance.pointsPerRedemptionUnit)
     : 0;
   const totalPriceRawLoyalty = Math.max(0, comboTotalPrice - loyaltyDiscountAmount);
 
@@ -1359,6 +1376,30 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
       const alreadySelected = prev.serviceIds.includes(serviceId);
       if (alreadySelected) {
         const ids = prev.serviceIds.filter(id => id !== serviceId);
+        const remainingSelectedServices = ids.flatMap((id) => {
+          const service = services?.find((candidate) => candidate.id === id);
+          return service
+            ? [{
+                serviceId: service.id,
+                price: getEffectiveServicePrice(service, formData.date),
+                redeemed: redeemedServiceIds.includes(service.id),
+              }]
+            : [];
+        });
+        const wouldBreakRedemption = redeemedServiceIds.some((redemptionServiceId) =>
+          redemptionServiceId !== serviceId &&
+          !hasAdditionalPaidServiceAbovePoints(
+            remainingSelectedServices,
+            redemptionServiceId,
+            loyaltyAvailableDiscount,
+          ),
+        );
+        if (wouldBreakRedemption) {
+          alert(
+            `Para manter o resgate, deixe outro serviço pago acima de R$ ${loyaltyAvailableDiscount.toFixed(2).replace(".", ",")} no agendamento. Remova o resgate de pontos antes de retirar esse serviço.`,
+          );
+          return prev;
+        }
         setRedeemedServiceIds(r => r.filter(id => id !== serviceId));
         return { ...prev, serviceIds: ids, time: "" };
       }
@@ -1373,18 +1414,6 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
         const blockedName = services?.find(s => s.id === serviceId)?.name ?? "Esse serviço";
         const currentName = services?.find(s => s.id === blockedBy)?.name ?? "o serviço selecionado";
         alert(`Não é possível escolher ${blockedName} junto com ${currentName}. Remova ${currentName} primeiro.`);
-        return prev;
-      }
-      const svc = services?.find(s => s.id === serviceId);
-      // A service is redeemable only if the remaining points budget (after already-committed services) is enough to fully cover it.
-      const isRedeemable = svc && loyaltyBalance?.enabled && loyaltyRemainingDiscount >= svc.price && svc.price > 0;
-      // A "paid" service is one in the cart that the client is NOT redeeming with points.
-      const hasPaidService = prev.serviceIds.some(id => {
-        const s = services?.find(x => x.id === id);
-        return s && s.price > 0 && !redeemedServiceIds.includes(id);
-      });
-      if (isRedeemable && hasPaidService) {
-        setPointsModal({ open: true, serviceId, serviceName: svc.name, servicePrice: svc.price });
         return prev;
       }
       return { ...prev, serviceIds: [...prev.serviceIds, serviceId], time: "" };
@@ -2087,16 +2116,17 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
               <p className="text-sm text-muted-foreground">Selecione um ou mais serviços</p>
             </div>
 
-            {/* Loyalty banner — shown when client has points redeemable for at least one service */}
-            {loyaltyBalance?.enabled && loyaltyAvailableDiscount > 0 && eligibleServicesAll.some(s => s.price <= loyaltyAvailableDiscount) && (
+            {/* Loyalty banner — redemption requires a covered service and a separate higher-value service */}
+            {loyaltyBalance?.enabled && hasRedeemableService && (
               <div
                 className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium"
                 style={{ backgroundColor: `${AMBER}18`, border: `1px solid ${AMBER}55`, color: AMBER }}
               >
                 <Star className="w-4 h-4 shrink-0" />
                 <span>
-                  Você tem <strong>{loyaltyBalance.points} pontos</strong> — vale até{" "}
-                  <strong>R$ {loyaltyAvailableDiscount.toFixed(2).replace(".", ",")}</strong>
+                  Seus <strong>{loyaltyBalance.points} pontos</strong> valem até{" "}
+                  <strong>R$ {loyaltyAvailableDiscount.toFixed(2).replace(".", ",")}</strong>.
+                  Para resgatar um serviço desse valor ou menor, adicione também outro serviço pago acima desse valor.
                 </span>
               </div>
             )}
@@ -2127,14 +2157,19 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                 const isSelected = formData.serviceIds.includes(service.id);
                 const effectivePrice = getEffectiveServicePrice(service, formData.date);
                 const cardPriceDisplay = getServiceCardPriceDisplay(service, formData.date, showServicePrices);
-                // This service can be redeemed with points (enough remaining budget to cover it fully).
-                const canRedeemNow = loyaltyBalance?.enabled && loyaltyRemainingDiscount >= service.price && service.price > 0;
-                // Points modal only triggers when a paid (non-redeemed) service is already in cart.
-                const hasPaidServiceInCart = formData.serviceIds.some(id => {
-                  const s = services?.find(x => x.id === id);
-                  return s && s.price > 0 && !redeemedServiceIds.includes(id);
-                });
-                const redeemableWithPoints = canRedeemNow && (hasPaidServiceInCart || isSelected);
+                const isRedeemed = redeemedServiceIds.includes(service.id);
+                const canRedeemTarget = loyaltyBalance?.enabled === true &&
+                  canRedeemPointsOnService(effectivePrice, loyaltyRemainingDiscount);
+                const hasQualifyingPaidService = hasAdditionalPaidServiceAbovePoints(
+                  selectedServices.map((selectedService) => ({
+                    serviceId: selectedService.id,
+                    price: getEffectiveServicePrice(selectedService, formData.date),
+                    redeemed: redeemedServiceIds.includes(selectedService.id),
+                  })),
+                  service.id,
+                  loyaltyAvailableDiscount,
+                );
+                const canRedeemNow = canRedeemTarget && hasQualifyingPaidService;
                 const isBlocked = !isSelected && serviceExclusions.some(pair =>
                   formData.serviceIds.some(selectedId =>
                     (pair.services[0] === selectedId && pair.services[1] === service.id) ||
@@ -2152,7 +2187,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                       className="w-full text-left rounded-2xl p-4 transition-all"
                       style={{
                         backgroundColor: isSelected ? "hsl(0 0% 10%)" : isBlocked ? "hsl(0 0% 5%)" : "hsl(0 0% 7%)",
-                        border: `2px solid ${isSelected ? AMBER : isBlocked ? "hsl(0 80% 35%)" : redeemableWithPoints ? `${AMBER}60` : "hsl(0 0% 14%)"}`,
+                        border: `2px solid ${isSelected || canRedeemTarget ? AMBER : isBlocked ? "hsl(0 80% 35%)" : "hsl(0 0% 14%)"}`,
                         cursor: isSelected ? "default" : isBlocked ? "not-allowed" : "pointer",
                         opacity: isBlocked ? 0.6 : 1,
                       }}
@@ -2228,7 +2263,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                                 Seleção inválida
                               </span>
                             )}
-                            {isSelected && redeemedServiceIds.includes(service.id) && (
+                            {isSelected && isRedeemed && (
                               <span
                                 className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
                                 style={{ backgroundColor: `${AMBER}22`, color: AMBER, border: `1px solid ${AMBER}55` }}
@@ -2236,20 +2271,28 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                                 ⭐ Pago com pontos
                               </span>
                             )}
-                            {isSelected && redeemableWithPoints && !redeemedServiceIds.includes(service.id) && (
+                            {isSelected && canRedeemNow && !isRedeemed && (
                               <span
                                 className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
-                                style={{ backgroundColor: "hsl(0 0% 14%)", color: "hsl(0 0% 50%)", border: "1px solid hsl(0 0% 22%)" }}
+                                style={{ backgroundColor: `${AMBER}18`, color: AMBER, border: `1px solid ${AMBER}44` }}
                               >
-                                Pago normalmente
+                                Pronto para trocar por pontos
                               </span>
                             )}
-                            {!isSelected && redeemableWithPoints && (
+                            {isSelected && canRedeemTarget && !hasQualifyingPaidService && !isRedeemed && (
+                              <span
+                                className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
+                                style={{ backgroundColor: "hsl(0 0% 14%)", color: "hsl(0 0% 68%)", border: "1px solid hsl(0 0% 22%)" }}
+                              >
+                                Adicione outro serviço pago acima de R$ {loyaltyAvailableDiscount.toFixed(2).replace(".", ",")}
+                              </span>
+                            )}
+                            {!isSelected && canRedeemTarget && (
                               <span
                                 className="flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full"
                                 style={{ backgroundColor: `${AMBER}22`, color: AMBER, border: `1px solid ${AMBER}55` }}
                               >
-                                ⭐ Trocar por pontos
+                                Pode ser pago com pontos
                               </span>
                             )}
                           </div>
@@ -2284,6 +2327,33 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                         title="Remover serviço"
                       >
                         <X className="w-3 h-3" strokeWidth={3} />
+                      </button>
+                    )}
+                    {isSelected && canRedeemNow && !isRedeemed && (
+                      <button
+                        type="button"
+                        data-testid={`button-redeem-service-${service.id}`}
+                        onClick={() => setPointsModal({
+                          open: true,
+                          serviceId: service.id,
+                          serviceName: service.name,
+                          servicePrice: effectivePrice,
+                        })}
+                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-opacity hover:opacity-80"
+                        style={{ borderColor: `${AMBER}66`, color: AMBER, backgroundColor: `${AMBER}12` }}
+                      >
+                        <Star className="h-4 w-4" />
+                        Trocar este serviço por até R$ {Math.min(effectivePrice, loyaltyRemainingDiscount).toFixed(2).replace(".", ",")} em pontos
+                      </button>
+                    )}
+                    {isSelected && isRedeemed && (
+                      <button
+                        type="button"
+                        data-testid={`button-remove-points-${service.id}`}
+                        onClick={() => setRedeemedServiceIds((previous) => previous.filter((id) => id !== service.id))}
+                        className="mt-2 w-full rounded-xl border border-border px-3 py-2 text-sm text-muted-foreground hover:text-foreground"
+                      >
+                        Remover desconto de pontos
                       </button>
                     )}
                   </div>
@@ -2439,7 +2509,9 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                   style={{ backgroundColor: "hsl(0 0% 9%)", border: "1px solid hsl(0 0% 14%)" }}
                 >
                   {selectedServices.map(sv => {
-                    const isFree = redeemedServiceIds.includes(sv.id);
+                    const isRedeemed = redeemedServiceIds.includes(sv.id);
+                    const effectivePrice = getEffectiveServicePrice(sv, formData.date);
+                    const pointsDiscount = isRedeemed ? Math.min(effectivePrice, loyaltyDiscountAmount) : 0;
                     const selectedDayPromotionalPrice = getPromotionalServicePrice(sv, formData.date);
                     return (
                       <div key={sv.id} className="flex items-center justify-between text-xs">
@@ -2448,8 +2520,17 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                           <span className="font-medium">{sv.name}</span>
                         </span>
                           <span className="text-muted-foreground flex items-center gap-1.5">
-                            {sv.durationMinutes} min · {isFree
-                            ? <span style={{ color: "hsl(142 71% 45%)", fontWeight: 600 }}>Grátis</span>
+                            {sv.durationMinutes} min · {pointsDiscount > 0
+                            ? <>
+                                <span className="line-through opacity-60">
+                                  R$ {effectivePrice.toFixed(2).replace(".", ",")}
+                                </span>
+                                {(effectivePrice - pointsDiscount) <= 0
+                                  ? <span style={{ color: AMBER, fontWeight: 700 }}>Grátis com pontos ⭐</span>
+                                  : <span style={{ color: AMBER, fontWeight: 700 }}>
+                                      R$ {(effectivePrice - pointsDiscount).toFixed(2).replace(".", ",")} após pontos
+                                    </span>}
+                              </>
                             : selectedDayPromotionalPrice !== null
                               ? <>
                                   <span className="line-through opacity-60">R$ {sv.price.toFixed(2).replace(".", ",")}</span>
@@ -2757,7 +2838,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                         const effectivePrice = getEffectiveServicePrice(sv, formData.date);
                         const promotionalPrice = getPromotionalServicePrice(sv, formData.date);
                         const isRedeemed = useLoyaltyPoints && loyaltyBalance?.enabled && redeemedServiceIds.includes(sv.id) && effectivePrice > 0;
-                        const discountHere = isRedeemed ? effectivePrice : 0;
+                        const discountHere = isRedeemed ? Math.min(effectivePrice, loyaltyDiscountAmount) : 0;
                         const finalPrice = effectivePrice - discountHere;
                         return (
                           <div key={sv.id} className="flex items-center justify-between text-sm">
@@ -2768,9 +2849,11 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                                   <span className="line-through text-muted-foreground mr-1" style={{ opacity: 0.6 }}>
                                     R$ {effectivePrice.toFixed(2).replace(".", ",")}
                                   </span>
-                                  <span style={{ color: AMBER }}>
-                                    R$ {finalPrice.toFixed(2).replace(".", ",")} ⭐
-                                  </span>
+                                  {finalPrice <= 0
+                                    ? <span style={{ color: AMBER }}>Grátis ⭐</span>
+                                    : <span style={{ color: AMBER }}>
+                                        R$ {finalPrice.toFixed(2).replace(".", ",")} ⭐
+                                      </span>}
                                 </>
                               )}
                               {discountHere === 0 && promotionalPrice !== null && (
@@ -2814,14 +2897,14 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                     className="rounded-xl p-4 space-y-2"
                     style={{ backgroundColor: "hsl(38 88% 55% / 0.08)", border: `1px solid ${AMBER}4D` }}
                   >
-                    <p className="font-semibold text-sm">⭐ Pontos de Fidelidade usados</p>
+                    <p className="font-semibold text-sm">⭐ Serviços pagos com pontos</p>
                     {selectedServices
                       .filter(s => redeemedServiceIds.includes(s.id))
                       .map(sv => (
                         <div key={sv.id} className="flex items-center justify-between text-sm">
                           <span className="text-muted-foreground">{sv.name}</span>
                           <span className="font-semibold" style={{ color: AMBER }}>
-                            R$ {getEffectiveServicePrice(sv, formData.date).toFixed(2).replace(".", ",")} ⭐
+                            − R$ {Math.min(getEffectiveServicePrice(sv, formData.date), loyaltyDiscountAmount).toFixed(2).replace(".", ",")}
                           </span>
                         </div>
                       ))}
@@ -3190,12 +3273,14 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
           >
             <div className="text-center space-y-2">
               <span style={{ fontSize: "2rem" }}>⭐</span>
-              <h3 className="text-lg font-bold">Usar pontos de fidelidade?</h3>
+              <h3 className="text-lg font-bold">Trocar pontos por este serviço?</h3>
               <p className="text-sm text-muted-foreground">
-                Deseja pagar <strong>{pointsModal.serviceName}</strong> usando seus pontos?
-              </p>
-              <p className="text-xs" style={{ color: AMBER }}>
-                Preço: R$ {pointsModal.servicePrice.toFixed(2).replace(".", ",")} ⭐
+                O serviço <strong>{pointsModal.serviceName}</strong> custa{" "}
+                <strong>R$ {pointsModal.servicePrice.toFixed(2).replace(".", ",")}</strong>.
+                Você usará{" "}
+                <strong>R$ {Math.min(pointsModal.servicePrice, loyaltyRemainingDiscount).toFixed(2).replace(".", ",")}</strong>{" "}
+                em pontos para pagá-lo. Mantenha também outro serviço pago acima de{" "}
+                <strong>R$ {loyaltyAvailableDiscount.toFixed(2).replace(".", ",")}</strong>.
               </p>
             </div>
             <div className="flex gap-3">
@@ -3203,7 +3288,6 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                 type="button"
                 onClick={() => {
                   setPointsModal({ open: false, serviceId: null, serviceName: "", servicePrice: 0 });
-                  setFormData(prev => ({ ...prev, serviceIds: [...prev.serviceIds, pointsModal.serviceId!], time: "" }));
                 }}
                 className="flex-1 rounded-lg py-3 text-sm font-semibold transition-opacity"
                 style={{
@@ -3219,8 +3303,11 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                 type="button"
                 onClick={() => {
                   setPointsModal({ open: false, serviceId: null, serviceName: "", servicePrice: 0 });
-                  setFormData(prev => ({ ...prev, serviceIds: [...prev.serviceIds, pointsModal.serviceId!], time: "" }));
-                  setRedeemedServiceIds(prev => [...prev, pointsModal.serviceId!]);
+                  setRedeemedServiceIds(prev => (
+                    prev.includes(pointsModal.serviceId!)
+                      ? prev
+                      : [...prev, pointsModal.serviceId!]
+                  ));
                 }}
                 className="flex-1 rounded-lg py-3 text-sm font-semibold transition-opacity"
                 style={{
@@ -3230,7 +3317,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                   cursor: "pointer",
                 }}
               >
-                Usar pontos ⭐
+                Trocar por pontos ⭐
               </button>
             </div>
           </div>

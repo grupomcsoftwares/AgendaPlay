@@ -336,6 +336,7 @@ export const CreateAppointmentBody = zod.object({
   "coveredByPlan": zod.boolean().optional().describe('True when the client chose to use their active subscription plan for this booking'),
   "notes": zod.string().optional(),
   "loyaltyPointsRedeemed": zod.number().int().optional().describe('Points redeemed for a discount on this booking'),
+  "loyaltyServiceIds": zod.array(zod.number().int()).optional().describe('Services being paid with points. Each must be selected and priced at or below the available points value. Another selected paid service must cost more than that value.\n'),
   "overrideLimitConfirmed": zod.boolean().optional().describe('Barber explicitly confirmed booking past the subscriber\'s monthly appointment limit. When absent or false the server rejects the request with 422 SUBSCRIPTION_MONTHLY_LIMIT_REACHED.\n')
 })
 
