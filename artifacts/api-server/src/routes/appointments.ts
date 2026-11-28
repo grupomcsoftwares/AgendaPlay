@@ -1140,7 +1140,7 @@ router.post("/appointments", async (req, res): Promise<void> => {
 
   // ── Loyalty: setup, fast-path validation, authoritative discount ─────────
   const loyaltyPointsRedeemed = parsed.data.loyaltyPointsRedeemed ?? 0;
-  if (loyaltyPointsRedeemed <= 0 && parsed.data.loyaltyServiceIds?.length) {
+  if (loyaltyPointsRedeemed <= 0 && parsed.data.loyaltyServiceId != null) {
     res.status(400).json({ error: "Selecione pontos válidos para resgatar serviços." });
     return;
   }
@@ -1196,21 +1196,18 @@ router.post("/appointments", async (req, res): Promise<void> => {
     const availablePointsValue = Math.floor(
       (balanceRow?.points ?? 0) / loyaltyConfig.pointsPerRedemptionUnit,
     );
-    const redemptionServiceIds = parsed.data.loyaltyServiceIds ?? [];
-    const redemptionServiceTotal = redemptionServiceIds.reduce(
-      (total, serviceId) =>
-        total + (authoritative.servicePrices.find((service) => service.serviceId === serviceId)?.price ?? 0),
-      0,
-    );
+    const redemptionServicePrice = authoritative.servicePrices.find(
+      (service) => service.serviceId === parsed.data.loyaltyServiceId,
+    )?.price ?? 0;
     // The discount is server-computed and cannot exceed the selected
     // redemption services' authoritative prices.
     loyaltyDiscount = Math.min(
       loyaltyPointsRedeemed / loyaltyConfig.pointsPerRedemptionUnit,
-      redemptionServiceTotal,
+      redemptionServicePrice,
     );
     const loyaltySelectionError = validateLoyaltyRedemptionSelection({
       pointsRedeemed: loyaltyPointsRedeemed,
-      redemptionServiceIds,
+      redemptionServiceId: parsed.data.loyaltyServiceId,
       selectedServiceIds: authoritative.serviceIds,
       servicePrices: authoritative.servicePrices,
       discountAmount: loyaltyDiscount,

@@ -10,7 +10,7 @@ const servicePrices = [
 
 const validInput = {
   pointsRedeemed: 500,
-  redemptionServiceIds: [10],
+  redemptionServiceId: 10,
   selectedServiceIds,
   servicePrices,
   discountAmount: 5,
@@ -18,13 +18,11 @@ const validInput = {
   pointsPerRedemptionUnit: 100,
 };
 
-test("requires identified redemption services that are in the appointment", () => {
+test("requires an identified redemption service that is in the appointment", () => {
   assert.match(
     validateLoyaltyRedemptionSelection({
       ...validInput,
-      redemptionServiceIds: [],
-      selectedServiceIds,
-      servicePrices,
+      redemptionServiceId: undefined,
     }) ?? "",
     /serviço válido/i,
   );
@@ -32,7 +30,7 @@ test("requires identified redemption services that are in the appointment", () =
   assert.match(
     validateLoyaltyRedemptionSelection({
       ...validInput,
-      redemptionServiceIds: [20],
+      redemptionServiceId: 20,
       selectedServiceIds: [10],
     }) ?? "",
     /serviço válido/i,
@@ -118,7 +116,7 @@ test("rejects discounts greater than the value of the redemption services", () =
       ...validInput,
       discountAmount: 6,
     }) ?? "",
-    /não pode superar o valor total/i,
+    /não pode superar o valor do serviço/i,
   );
 });
 
@@ -128,7 +126,7 @@ test("rejects points that do not fully cover the redemption service", () => {
       ...validInput,
       discountAmount: 4,
     }),
-    "Os pontos selecionados não cobrem o valor total dos serviços resgatados.",
+    "Os pontos selecionados não cobrem o valor do serviço resgatado.",
   );
 });
 
@@ -139,21 +137,5 @@ test("rejects spending more points than the selected services require", () => {
       pointsRedeemed: 600,
     }),
     "Use somente a quantidade de pontos necessária para pagar os serviços resgatados.",
-  );
-});
-
-test("allows multiple redeemed services within the points balance", () => {
-  assert.equal(
-    validateLoyaltyRedemptionSelection({
-      ...validInput,
-      redemptionServiceIds: [10, 11],
-      selectedServiceIds: [10, 11, 20],
-      servicePrices: [
-        { serviceId: 10, price: 2 },
-        { serviceId: 11, price: 3 },
-        { serviceId: 20, price: 15 },
-      ],
-    }),
-    null,
   );
 });

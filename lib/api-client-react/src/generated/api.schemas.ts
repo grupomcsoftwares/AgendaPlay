@@ -297,8 +297,8 @@ export interface AppointmentInput {
   notes?: string;
   /** Points redeemed for a discount on this booking */
   loyaltyPointsRedeemed?: number;
-  /** Services being paid with points. Each must be selected and priced at or below the available points value. Another selected paid service must cost more than that value. */
-  loyaltyServiceIds?: number[];
+  /** The single service being paid with points. It must be selected and priced at or below the available points value, and another selected paid service must cost more than that value. */
+  loyaltyServiceId?: number;
   /** Barber explicitly confirmed booking past the subscriber's monthly appointment limit. When absent or false the server rejects the request with 422 SUBSCRIPTION_MONTHLY_LIMIT_REACHED. */
   overrideLimitConfirmed?: boolean;
 }

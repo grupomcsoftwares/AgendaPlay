@@ -5,7 +5,7 @@ export type LoyaltyRedemptionServicePrice = {
 
 export function validateLoyaltyRedemptionSelection(input: {
   pointsRedeemed: number;
-  redemptionServiceIds?: number[];
+  redemptionServiceId?: number;
   selectedServiceIds: number[];
   servicePrices: LoyaltyRedemptionServicePrice[];
   discountAmount: number;
@@ -13,9 +13,9 @@ export function validateLoyaltyRedemptionSelection(input: {
   pointsPerRedemptionUnit: number;
 }): string | null {
   if (input.pointsRedeemed <= 0) {
-    return !input.redemptionServiceIds?.length
+    return input.redemptionServiceId == null
       ? null
-      : "Não é possível selecionar serviços de resgate sem usar pontos.";
+      : "Não é possível selecionar um serviço de resgate sem usar pontos.";
   }
   if (!Number.isFinite(input.discountAmount) || input.discountAmount <= 0) {
     return "Os pontos precisam valer pelo menos R$ 1,00 para serem usados.";
@@ -27,44 +27,35 @@ export function validateLoyaltyRedemptionSelection(input: {
     return "A configuração de resgate de pontos é inválida.";
   }
 
-  const redemptionServiceIds = input.redemptionServiceIds ?? [];
+  const redemptionServiceId = input.redemptionServiceId;
   if (
-    redemptionServiceIds.length === 0 ||
-    redemptionServiceIds.some((serviceId) =>
-      !Number.isInteger(serviceId) || !input.selectedServiceIds.includes(serviceId)
-    ) ||
-    new Set(redemptionServiceIds).size !== redemptionServiceIds.length
+    !Number.isInteger(redemptionServiceId) ||
+    redemptionServiceId == null ||
+    !input.selectedServiceIds.includes(redemptionServiceId)
   ) {
     return "Escolha um serviço válido antes de usar os pontos.";
   }
 
-  const redemptionServices = redemptionServiceIds.map((serviceId) =>
-    input.servicePrices.find((service) => service.serviceId === serviceId)
+  const redemptionService = input.servicePrices.find(
+    (service) => service.serviceId === redemptionServiceId,
   );
-  if (redemptionServices.some((service) =>
-    !service ||
-    !Number.isFinite(service.price) ||
-    service.price <= 0 ||
-    service.price > input.availablePointsValue
-  )) {
-    return "Cada serviço resgatado precisa custar no máximo o valor dos pontos disponíveis.";
+  if (
+    !redemptionService ||
+    !Number.isFinite(redemptionService.price) ||
+    redemptionService.price <= 0 ||
+    redemptionService.price > input.availablePointsValue
+  ) {
+    return "O serviço resgatado precisa custar no máximo o valor dos pontos disponíveis.";
   }
 
-  const redemptionServiceTotal = redemptionServices.reduce(
-    (total, service) => total + (service?.price ?? 0),
-    0,
-  );
-  if (redemptionServiceTotal > input.availablePointsValue) {
-    return "O valor total dos serviços resgatados supera o saldo de pontos disponível.";
+  if (input.discountAmount > redemptionService.price) {
+    return "O desconto não pode superar o valor do serviço resgatado.";
   }
-  if (input.discountAmount > redemptionServiceTotal) {
-    return "O desconto não pode superar o valor total dos serviços resgatados.";
-  }
-  if (input.discountAmount + 0.000001 < redemptionServiceTotal) {
-    return "Os pontos selecionados não cobrem o valor total dos serviços resgatados.";
+  if (input.discountAmount + 0.000001 < redemptionService.price) {
+    return "Os pontos selecionados não cobrem o valor do serviço resgatado.";
   }
   const expectedPoints = Math.ceil(
-    redemptionServiceTotal * input.pointsPerRedemptionUnit - 0.000001,
+    redemptionService.price * input.pointsPerRedemptionUnit - 0.000001,
   );
   if (input.pointsRedeemed !== expectedPoints) {
     return "Use somente a quantidade de pontos necessária para pagar os serviços resgatados.";
@@ -72,7 +63,7 @@ export function validateLoyaltyRedemptionSelection(input: {
 
   const hasQualifyingPaidService = input.servicePrices.some((service) =>
     input.selectedServiceIds.includes(service.serviceId) &&
-    !redemptionServiceIds.includes(service.serviceId) &&
+    service.serviceId !== redemptionServiceId &&
     Number.isFinite(service.price) &&
     service.price > input.availablePointsValue
   );

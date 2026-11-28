@@ -877,8 +877,8 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
         paymentMethod: formData.paymentMethod,
         notes: formData.phone ? `Tel: ${formData.phone}. ${formData.notes}` : formData.notes,
         ...(loyaltyPointsToSpend > 0 ? { loyaltyPointsRedeemed: loyaltyPointsToSpend } : {}),
-        ...(loyaltyPointsToSpend > 0 && redeemedServiceIds.length > 0
-          ? { loyaltyServiceIds: redeemedServiceIds }
+        ...(loyaltyPointsToSpend > 0 && redeemedServiceIds[0] !== undefined
+          ? { loyaltyServiceId: redeemedServiceIds[0] }
           : {}),
         ...(formData.usePlan ? { coveredByPlan: true } : {}),
         // Send serviceId for single-service bookings so server can resolve day-based pricing
@@ -2156,8 +2156,13 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                 const effectivePrice = getEffectiveServicePrice(service, formData.date);
                 const cardPriceDisplay = getServiceCardPriceDisplay(service, formData.date, showServicePrices);
                 const isRedeemed = redeemedServiceIds.includes(service.id);
-                const servicePointsBudget = isRedeemed
-                  ? loyaltyRemainingDiscount + effectivePrice
+                const otherRedeemedService = selectedServices.find(
+                  (selectedService) =>
+                    selectedService.id !== service.id &&
+                    redeemedServiceIds.includes(selectedService.id),
+                );
+                const servicePointsBudget = redeemedServiceIds.length > 0
+                  ? loyaltyAvailableDiscount
                   : loyaltyRemainingDiscount;
                 const canRedeemTarget = loyaltyBalance?.enabled === true &&
                   hasRedeemableService &&
@@ -2331,7 +2336,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                         <X className="w-3 h-3" strokeWidth={3} />
                       </button>
                     )}
-                    {isSelected && canRedeemNow && (
+                    {isSelected && canRedeemNow && !otherRedeemedService && (
                       <div className="mt-3 space-y-2" data-testid={`group-payment-choice-${service.id}`}>
                         <p className="text-xs font-medium text-muted-foreground">Como deseja pagar este serviço?</p>
                         <div className="grid grid-cols-2 gap-2">
@@ -2353,9 +2358,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                             type="button"
                             data-testid={`button-redeem-service-${service.id}`}
                             aria-pressed={isRedeemed}
-                            onClick={() => setRedeemedServiceIds((previous) => (
-                              previous.includes(service.id) ? previous : [...previous, service.id]
-                            ))}
+                            onClick={() => setRedeemedServiceIds([service.id])}
                             className="rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors sm:text-sm"
                             style={{
                               borderColor: isRedeemed ? AMBER : `${AMBER}66`,
@@ -2370,6 +2373,14 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                           Pagando normalmente, seus pontos ficam guardados para usar depois.
                         </p>
                       </div>
+                    )}
+                    {isSelected && canRedeemNow && otherRedeemedService && !isRedeemed && (
+                      <p
+                        className="mt-3 text-xs text-muted-foreground"
+                        data-testid={`text-points-already-used-${service.id}`}
+                      >
+                        Pagamento normal neste agendamento; os pontos já foram escolhidos para {otherRedeemedService.name}.
+                      </p>
                     )}
                   </div>
                 );
