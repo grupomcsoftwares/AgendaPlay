@@ -160,6 +160,17 @@ type StoredClientInfo = {
   phone?: string;
 };
 
+function parseClientInfo(value: string): StoredClientInfo | null {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const info = parsed as StoredClientInfo;
+    return info.name?.trim() && info.phone?.trim() ? info : null;
+  } catch {
+    return null;
+  }
+}
+
 function readFamilyProfiles(key: string): FamilyProfile[] {
   try {
     const saved = localStorage.getItem(key);
@@ -220,7 +231,10 @@ function saveFamilyProfile(
 function readClientInfo(key: string): StoredClientInfo | null {
   try {
     const saved = localStorage.getItem(key);
-    if (saved) return JSON.parse(saved) as StoredClientInfo;
+    if (saved) {
+      const parsed = parseClientInfo(saved);
+      if (parsed) return parsed;
+    }
   } catch {
     // Safari private browsing can reject localStorage access.
   }
@@ -230,7 +244,7 @@ function readClientInfo(key: string): StoredClientInfo | null {
       .split("; ")
       .find((entry) => entry.startsWith(`${encodeURIComponent(key)}=`));
     if (!cookie) return null;
-    return JSON.parse(decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1))) as StoredClientInfo;
+    return parseClientInfo(decodeURIComponent(cookie.slice(cookie.indexOf("=") + 1)));
   } catch {
     return null;
   }
@@ -1900,6 +1914,11 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
               data-testid="button-continue-step0"
               disabled={!formData.name.trim() || !formData.lastName.trim() || formData.phone.replace(/\D/g, "").length < 10}
               onClick={async () => {
+                saveClientInfo(clientInfoKey, {
+                  name: formData.name.trim(),
+                  lastName: formData.lastName.trim(),
+                  phone: formData.phone,
+                });
                 const warningShown = await checkNoShowWarning(formData.phone);
                 if (warningShown) return;
                 const profiles = adminUser
