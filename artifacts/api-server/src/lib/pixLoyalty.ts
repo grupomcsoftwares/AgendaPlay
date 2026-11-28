@@ -12,7 +12,6 @@ export interface BookingLoyaltyPointsInput {
 export interface BookingLoyaltyPoints {
   pointsEarned: number;
   pendingPointsEarned: number;
-  pointsToCreditImmediately: number;
 }
 
 export function calculateBookingLoyaltyPoints({
@@ -36,23 +35,6 @@ export function calculateBookingLoyaltyPoints({
 
   return {
     pointsEarned,
-    pendingPointsEarned: awaitingPixApproval ? pointsEarned : 0,
-    pointsToCreditImmediately: awaitingPixApproval ? 0 : pointsEarned,
+    pendingPointsEarned: pointsEarned,
   };
-}
-
-export interface PendingPixLoyaltyAppointment {
-  status: string;
-  pendingLoyaltyPointsEarned: number | null;
-}
-
-export async function creditPendingPixLoyaltyPoints(
-  appointment: PendingPixLoyaltyAppointment,
-  credit: (points: number) => Promise<void>,
-): Promise<boolean> {
-  if (appointment.status !== "pending_payment") return false;
-
-  const points = appointment.pendingLoyaltyPointsEarned ?? 0;
-  if (points > 0) await credit(points);
-  return true;
 }

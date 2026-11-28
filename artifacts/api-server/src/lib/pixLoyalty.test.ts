@@ -1,10 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  calculateBookingLoyaltyPoints,
-  creditPendingPixLoyaltyPoints,
-  type PendingPixLoyaltyAppointment,
-} from "./pixLoyalty.ts";
+import { calculateBookingLoyaltyPoints } from "./pixLoyalty.ts";
 
 const loyaltyConfig = {
   enabled: true,
@@ -13,7 +9,23 @@ const loyaltyConfig = {
   prepaymentBonusPoints: 15,
 };
 
-test("public Pix booking holds normal points and bonus until approval", () => {
+test("public on-site booking holds earned points until service completion", () => {
+  const points = calculateBookingLoyaltyPoints({
+    loyaltyConfig,
+    servicePrice: 100,
+    isAdminBooking: false,
+    hasClientPhone: true,
+    awaitingPixApproval: false,
+    pointsRedeemed: 0,
+  });
+
+  assert.deepEqual(points, {
+    pointsEarned: 200,
+    pendingPointsEarned: 200,
+  });
+});
+
+test("Pix booking keeps normal points and bonus pending until service completion", () => {
   const points = calculateBookingLoyaltyPoints({
     loyaltyConfig,
     servicePrice: 100,
@@ -26,59 +38,23 @@ test("public Pix booking holds normal points and bonus until approval", () => {
   assert.deepEqual(points, {
     pointsEarned: 215,
     pendingPointsEarned: 215,
-    pointsToCreditImmediately: 0,
   });
 });
 
-test("approved Pix credits normal points plus bonus only once", async () => {
+test("admin bookings do not earn client loyalty points", () => {
   const points = calculateBookingLoyaltyPoints({
     loyaltyConfig,
     servicePrice: 100,
-    isAdminBooking: false,
+    isAdminBooking: true,
     hasClientPhone: true,
-    awaitingPixApproval: true,
+    awaitingPixApproval: false,
     pointsRedeemed: 0,
   });
-  let balance = 7;
-  const appointment: PendingPixLoyaltyAppointment = {
-    status: "pending_payment",
-    pendingLoyaltyPointsEarned: points.pendingPointsEarned,
-  };
-  const credit = async (amount: number) => {
-    balance += amount;
-  };
 
-  assert.equal(await creditPendingPixLoyaltyPoints(appointment, credit), true);
-  assert.equal(balance, 222);
-
-  // The approval transaction changes the status and consumes the pending amount.
-  appointment.status = "pending";
-  appointment.pendingLoyaltyPointsEarned = 0;
-  assert.equal(await creditPendingPixLoyaltyPoints(appointment, credit), false);
-  assert.equal(balance, 222);
+  assert.deepEqual(points, { pointsEarned: 0, pendingPointsEarned: 0 });
 });
 
-test("rejected, cancelled, and late payment states never credit pending Pix points", async (t) => {
-  for (const status of ["payment_rejected", "cancelled"] as const) {
-    await t.test(status, async () => {
-      let balance = 7;
-      const appointment: PendingPixLoyaltyAppointment = {
-        status,
-        pendingLoyaltyPointsEarned: 215,
-      };
-
-      assert.equal(
-        await creditPendingPixLoyaltyPoints(appointment, async (amount) => {
-          balance += amount;
-        }),
-        false,
-      );
-      assert.equal(balance, 7);
-    });
-  }
-});
-
-test("Pix approval does not credit points when loyalty is unavailable", async () => {
+test("booking does not earn points when loyalty is unavailable", () => {
   const points = calculateBookingLoyaltyPoints({
     loyaltyConfig: { ...loyaltyConfig, enabled: false },
     servicePrice: 100,
@@ -91,6 +67,5 @@ test("Pix approval does not credit points when loyalty is unavailable", async ()
   assert.deepEqual(points, {
     pointsEarned: 0,
     pendingPointsEarned: 0,
-    pointsToCreditImmediately: 0,
   });
 });

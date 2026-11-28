@@ -13,8 +13,9 @@ import {
 } from "./appointmentRecovery.js";
 import {
   calculateBookingLoyaltyPoints,
-  creditPendingPixLoyaltyPoints,
 } from "../lib/pixLoyalty.js";
+import { reverseCancelledAppointmentLoyaltyInTx } from "../lib/appointmentLoyaltyCancellation.js";
+import { completeAppointmentAndAwardPointsInTx } from "../lib/appointmentCompletion.js";
 import { applyAppointmentLoyaltyOutcome } from "../lib/appointmentLoyaltyOutcome.js";
 import {
   findAvailableSlotStarts,
@@ -479,10 +480,9 @@ async function autoAdvanceAppointmentsByTime(userId: string): Promise<void> {
         .update(queueTable)
         .set({ status: "completed" })
         .where(inArray(queueTable.id, completedRows.map((row) => row.queueId)));
-      await tx
-        .update(appointmentsTable)
-        .set({ status: "completed" })
-        .where(inArray(appointmentsTable.id, completedAppointmentIds));
+      for (const appointmentId of completedAppointmentIds) {
+        await completeAppointmentAndAwardPointsInTx(tx, userId, appointmentId);
+      }
     }
 
     const activeQueue = await tx
@@ -1519,9 +1519,8 @@ router.post("/appointments", async (req, res): Promise<void> => {
       }
     }
 
-    // Credit earned points inside the same transaction (durable — if appointment
-    // creation fails the whole tx rolls back, so points are never credited on failure).
-    // Points are only earned on client-initiated bookings (public link), not admin-panel bookings.
+    // Points are held on the appointment until its service is completed.
+    // Points are only earned on client-initiated bookings, not admin-panel bookings.
     const loyaltyPoints = calculateBookingLoyaltyPoints({
       loyaltyConfig,
       servicePrice: finalServicePrice,
@@ -1530,21 +1529,9 @@ router.post("/appointments", async (req, res): Promise<void> => {
       awaitingPixApproval: awaitingPayment,
       pointsRedeemed: loyaltyPointsRedeemed,
     });
-    const pointsEarned = loyaltyPoints.pointsEarned;
-    if (loyaltyPoints.pointsToCreditImmediately > 0 && loyaltyPhone) {
-      await tx
-        .insert(loyaltyPointsTable)
-        .values({ userId: shopId, clientPhone: loyaltyPhone, points: loyaltyPoints.pointsToCreditImmediately })
-        .onConflictDoUpdate({
-          target: [loyaltyPointsTable.userId, loyaltyPointsTable.clientPhone],
-          set: {
-            points: sql`${loyaltyPointsTable.points} + ${loyaltyPoints.pointsToCreditImmediately}`,
-            updatedAt: new Date(),
-          },
-        });
-    }
 
-    // Keep points pending until Pix is approved; rejection/cancellation never credits them.
+    // Keep earned points pending until the barber completes the service.
+    // Pix approval only applies redeemed points; it does not award earned points.
     if (awaitingPayment) {
       if (loyaltyPoints.pendingPointsEarned > 0) {
         await tx
@@ -1552,10 +1539,14 @@ router.post("/appointments", async (req, res): Promise<void> => {
           .set({ pendingLoyaltyPointsEarned: loyaltyPoints.pendingPointsEarned })
           .where(eq(appointmentsTable.id, created.id));
       }
-    } else if (loyaltyPointsRedeemed > 0 || pointsEarned > 0) {
+    } else if (loyaltyPointsRedeemed > 0 || loyaltyPoints.pendingPointsEarned > 0) {
       await tx
         .update(appointmentsTable)
-        .set({ loyaltyPointsRedeemed, loyaltyPointsEarned: pointsEarned })
+        .set({
+          loyaltyPointsRedeemed,
+          loyaltyPointsEarned: 0,
+          pendingLoyaltyPointsEarned: loyaltyPoints.pendingPointsEarned,
+        })
         .where(eq(appointmentsTable.id, created.id));
     }
 
@@ -1636,8 +1627,12 @@ router.patch("/appointments/:id", requireActiveAuth, async (req, res): Promise<v
     return;
   }
   const userId = req.session.userId!;
+  if (parsed.data.status !== undefined) {
+    res.status(400).json({ error: "Use a ação específica para alterar o status do agendamento." });
+    return;
+  }
   const updateData: Record<string, unknown> = {};
-  for (const field of ["clientName", "bookedForAnotherPerson", "serviceId", "barberId", "barberName", "status", "notes"] as const) {
+  for (const field of ["clientName", "bookedForAnotherPerson", "serviceId", "barberId", "barberName", "notes"] as const) {
     if (parsed.data[field] !== undefined) updateData[field] = parsed.data[field];
   }
   if (parsed.data.scheduledAt !== undefined) {
@@ -1954,18 +1949,6 @@ router.post("/appointments/:id/approve-payment", requireActiveAuth, async (req, 
       if (deducted.length === 0) return { error: "credits" as const };
     }
 
-    const pixPointsApplied = await creditPendingPixLoyaltyPoints(existing, async (points) => {
-      if (!loyaltyPhone) return;
-      await tx
-        .insert(loyaltyPointsTable)
-        .values({ userId, clientPhone: loyaltyPhone, points })
-        .onConflictDoUpdate({
-          target: [loyaltyPointsTable.userId, loyaltyPointsTable.clientPhone],
-          set: { points: sql`${loyaltyPointsTable.points} + ${points}`, updatedAt: new Date() },
-        });
-    });
-    if (!pixPointsApplied) return { error: "state" as const };
-
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${sql.raw("742001")})`);
     const [maxResult] = await tx
       .select({ maxPos: sql<number>`COALESCE(MAX(${queueTable.position}), 0)` })
@@ -1991,10 +1974,10 @@ router.post("/appointments/:id/approve-payment", requireActiveAuth, async (req, 
         status: "pending",
         creditsUsed: creditsToUse > 0 ? creditsToUse : null,
         loyaltyPointsRedeemed: pointsToRedeem,
-        loyaltyPointsEarned: pointsToEarn,
+        loyaltyPointsEarned: 0,
         pendingCreditsUsed: null,
         pendingLoyaltyPointsRedeemed: 0,
-        pendingLoyaltyPointsEarned: 0,
+        pendingLoyaltyPointsEarned: pointsToEarn,
       })
       .where(and(
         eq(appointmentsTable.id, existing.id),
@@ -2086,26 +2069,22 @@ router.post("/appointments/:id/complete", requireActiveAuth, async (req, res): P
     return;
   }
   const userId = req.session.userId!;
-  const appointment = await db.transaction(async (tx) => {
-    const [a] = await tx
-      .update(appointmentsTable)
-      .set({ status: "completed" })
-      .where(and(eq(appointmentsTable.id, params.data.id), eq(appointmentsTable.userId, userId)))
-      .returning();
-    if (!a) return null;
+  const result = await db.transaction(async (tx) => {
+    const completed = await completeAppointmentAndAwardPointsInTx(tx, userId, params.data.id);
+    if ("error" in completed) return completed;
     await tx.delete(queueTable).where(eq(queueTable.appointmentId, params.data.id));
-    await applyAppointmentLoyaltyOutcome({
-      outcome: "completed",
-      changed: true,
-    });
-    return a;
+    return completed;
   });
-  if (!appointment) {
-    res.status(404).json({ error: "Appointment not found" });
+  if ("error" in result) {
+    if (result.error === "notfound") {
+      res.status(404).json({ error: "Appointment not found" });
+      return;
+    }
+    res.status(409).json({ error: "Este agendamento não pode ser concluído neste estado." });
     return;
   }
   broadcastQueueUpdate(userId);
-  res.json(formatAppointment(appointment));
+  res.json(formatAppointment(result.appointment));
 });
 
 router.post("/appointments/:id/no-show", requireActiveAuth, async (req, res): Promise<void> => {
@@ -2244,7 +2223,11 @@ router.post("/appointments/by-token/:token/cancel", async (req, res): Promise<vo
     }
     const [updated] = await tx
       .update(appointmentsTable)
-      .set({ status: "cancelled" })
+      .set({
+        status: "cancelled",
+        pendingLoyaltyPointsRedeemed: 0,
+        pendingLoyaltyPointsEarned: 0,
+      })
       .where(and(
         eq(appointmentsTable.id, existing.id),
         sql`${appointmentsTable.status} IN ('pending', 'confirmed', 'pending_payment')`,
@@ -2253,16 +2236,7 @@ router.post("/appointments/by-token/:token/cancel", async (req, res): Promise<vo
     if (!updated) return { error: "locked" as const };
     await tx.delete(queueTable).where(eq(queueTable.appointmentId, existing.id));
 
-    // A client-initiated cancellation from the public link forfeits the
-    // client's entire accumulated loyalty balance.
-    const phoneMatch = existing.notes?.match(/Tel:\s*([^.]+)/);
-    const loyaltyPhone = phoneMatch ? (phoneMatch[1] ?? "").replace(/\D/g, "") || null : null;
-    if (loyaltyPhone) {
-      await tx
-        .update(loyaltyPointsTable)
-        .set({ points: 0, updatedAt: new Date() })
-        .where(and(eq(loyaltyPointsTable.userId, existing.userId), eq(loyaltyPointsTable.clientPhone, loyaltyPhone)));
-    }
+    await reverseCancelledAppointmentLoyaltyInTx(tx, existing);
 
     return { appointment: updated };
   });
@@ -2510,7 +2484,11 @@ router.post("/appointments/:id/cancel", requireActiveAuth, async (req, res): Pro
     }
     const [a] = await tx
       .update(appointmentsTable)
-      .set({ status: "cancelled" })
+      .set({
+        status: "cancelled",
+        pendingLoyaltyPointsRedeemed: 0,
+        pendingLoyaltyPointsEarned: 0,
+      })
       .where(and(
         eq(appointmentsTable.id, params.data.id),
         eq(appointmentsTable.userId, userId),
@@ -2520,26 +2498,7 @@ router.post("/appointments/:id/cancel", requireActiveAuth, async (req, res): Pro
     if (!a) return { error: "locked" as const };
     await tx.delete(queueTable).where(eq(queueTable.appointmentId, params.data.id));
 
-    // Reverse loyalty points: return redeemed pts, subtract earned pts.
-    const phoneMatch = existing.notes?.match(/Tel:\s*([^.]+)/);
-    const loyaltyPhone = phoneMatch ? (phoneMatch[1] ?? "").replace(/\D/g, "") || null : null;
-    const netChange = existing.loyaltyPointsRedeemed - existing.loyaltyPointsEarned;
-    if (loyaltyPhone && netChange !== 0) {
-      if (netChange > 0) {
-        await tx
-          .insert(loyaltyPointsTable)
-          .values({ userId, clientPhone: loyaltyPhone, points: netChange })
-          .onConflictDoUpdate({
-            target: [loyaltyPointsTable.userId, loyaltyPointsTable.clientPhone],
-            set: { points: sql`${loyaltyPointsTable.points} + ${netChange}`, updatedAt: new Date() },
-          });
-      } else {
-        await tx
-          .update(loyaltyPointsTable)
-          .set({ points: sql`GREATEST(0, ${loyaltyPointsTable.points} + ${netChange})`, updatedAt: new Date() })
-          .where(and(eq(loyaltyPointsTable.userId, userId), eq(loyaltyPointsTable.clientPhone, loyaltyPhone)));
-      }
-    }
+    await reverseCancelledAppointmentLoyaltyInTx(tx, existing);
 
     return { appointment: a };
   });

@@ -140,6 +140,10 @@ export default function CancelBooking() {
   const search = useSearch();
   const isNew = new URLSearchParams(search).get("novo") === "1";
   const openedFromChooser = new URLSearchParams(search).get("fromChooser") === "1";
+  const chooserActionValue = new URLSearchParams(search).get("action");
+  const chooserAction = chooserActionValue === "cancel" || chooserActionValue === "reschedule"
+    ? chooserActionValue
+    : null;
   const token = params?.token ?? "";
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
@@ -160,6 +164,7 @@ export default function CancelBooking() {
   const [reschedTime, setReschedTime] = useState<string>(""); // HH:MM
   const [checkingRelatedAppointments, setCheckingRelatedAppointments] = useState(false);
   const checkedRelatedAppointmentsFor = useRef<string | null>(null);
+  const handledChooserActionFor = useRef<string | null>(null);
 
   const urlShopId = new URLSearchParams(window.location.search).get("shopId") ?? undefined;
 
@@ -246,7 +251,10 @@ export default function CancelBooking() {
     if (cancelRedirectSeconds === null) return;
 
     const redirectToNewBooking = () => {
-      const bookingUrl = shopId ? `/booking?shopId=${shopId}&novo=1` : "/booking?novo=1";
+      const shopParam = shopId ? `shopId=${encodeURIComponent(shopId)}` : "";
+      const newBookingParam = openedFromChooser ? "" : "novo=1";
+      const query = [shopParam, newBookingParam].filter(Boolean).join("&");
+      const bookingUrl = query ? `/booking?${query}` : "/booking";
       window.location.href = bookingUrl;
     };
 
@@ -259,7 +267,7 @@ export default function CancelBooking() {
     }, 1000);
 
     return () => window.clearTimeout(timeout);
-  }, [cancelRedirectSeconds, shopId]);
+  }, [cancelRedirectSeconds, openedFromChooser, shopId]);
 
   const passGate = () => {
     try { localStorage.setItem(`notif_gate_${token}`, "1"); } catch { /* ignore */ }
@@ -410,6 +418,40 @@ export default function CancelBooking() {
     },
   );
 
+  useEffect(() => {
+    if (
+      !openedFromChooser ||
+      !chooserAction ||
+      !appointment?.cancelToken ||
+      handledChooserActionFor.current === token ||
+      ["cancelled", "payment_rejected", "completed", "no_show"].includes(appointment.status)
+    ) {
+      return;
+    }
+
+    handledChooserActionFor.current = token;
+    if (chooserAction === "cancel") {
+      setConfirming(true);
+      return;
+    }
+
+    setErrorMsg(null);
+    const currentDate = new Date(appointment.scheduledAt);
+    const year = currentDate.getFullYear();
+    const month = (currentDate.getMonth() + 1).toString().padStart(2, "0");
+    const day = currentDate.getDate().toString().padStart(2, "0");
+    setReschedDate(`${year}-${month}-${day}`);
+    setReschedTime("");
+    setReschedOpen(true);
+  }, [
+    appointment?.cancelToken,
+    appointment?.scheduledAt,
+    appointment?.status,
+    chooserAction,
+    openedFromChooser,
+    token,
+  ]);
+
   const formatDateTime = (iso: string) => {
     const d = new Date(iso);
     return {
@@ -441,7 +483,7 @@ export default function CancelBooking() {
   const paymentPending = appointment.status === "pending_payment";
 
   // Show notification gate for active appointments the user hasn't interacted with yet
-  const showNotifGate = !cancelled && !locked && !notifGatePassed && pushState !== "subscribed";
+  const showNotifGate = !openedFromChooser && !cancelled && !locked && !notifGatePassed && pushState !== "subscribed";
 
   if (showNotifGate) {
     const loading = pushState === "unknown";
@@ -737,7 +779,7 @@ export default function CancelBooking() {
               <p className="text-sm text-muted-foreground">Este agendamento foi cancelado.</p>
               {cancelRedirectSeconds !== null && (
                 <p className="text-sm font-semibold" style={{ color: AMBER }} data-testid="text-cancel-redirect-countdown">
-                  Voltando ao início do agendamento em {cancelRedirectSeconds} segundo{cancelRedirectSeconds === 1 ? "" : "s"}…
+                  {openedFromChooser ? "Voltando aos seus agendamentos" : "Voltando ao início do agendamento"} em {cancelRedirectSeconds} segundo{cancelRedirectSeconds === 1 ? "" : "s"}…
                 </p>
               )}
             </div>
@@ -789,12 +831,12 @@ export default function CancelBooking() {
               <AlertTriangle className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: "hsl(0 70% 65%)" }} />
               <div className="space-y-1">
                 <p className="text-sm font-semibold" style={{ color: "hsl(0 70% 75%)" }}>
-                  Atenção: seus pontos acumulados serão zerados.
+                  Atenção: só os pontos deste agendamento serão ajustados.
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {loyaltyBalanceLoading
                     ? "Consultando seu saldo de pontos…"
-                    : `Você tem ${loyaltyBalance?.points ?? 0} ponto${(loyaltyBalance?.points ?? 0) === 1 ? "" : "s"} acumulado${(loyaltyBalance?.points ?? 0) === 1 ? "" : "s"}. Se continuar com o cancelamento, todo esse saldo será zerado. Para manter seus pontos, escolha mudar o horário.`}
+                    : `Seu saldo atual é ${loyaltyBalance?.points ?? 0} ponto${(loyaltyBalance?.points ?? 0) === 1 ? "" : "s"}. Ao cancelar, somente os pontos ligados a este agendamento serão ajustados. Os pontos dos outros agendamentos válidos serão mantidos.`}
                 </p>
               </div>
             </div>

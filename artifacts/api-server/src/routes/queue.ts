@@ -8,6 +8,8 @@ import {
   StartQueueEntryBody,
 } from "@workspace/api-zod";
 import { requireActiveAuth } from "../middleware/accountActive.js";
+import { completeAppointmentAndAwardPointsInTx } from "../lib/appointmentCompletion.js";
+import { reverseCancelledAppointmentLoyaltyInTx } from "../lib/appointmentLoyaltyCancellation.js";
 
 const router: IRouter = Router();
 
@@ -134,10 +136,7 @@ async function autoAdvanceInTx(tx: Tx, userId: string): Promise<void> {
       .set({ status: "completed" })
       .where(eq(queueTable.id, row.id));
     if (row.appointmentId !== null) {
-      await tx
-        .update(appointmentsTable)
-        .set({ status: "completed" })
-        .where(eq(appointmentsTable.id, row.appointmentId));
+      await completeAppointmentAndAwardPointsInTx(tx, userId, row.appointmentId);
     }
   }
 
@@ -274,18 +273,36 @@ router.delete("/queue/:id", requireActiveAuth, async (req, res): Promise<void> =
       .returning();
     if (!removed) return null;
     if (removed.appointmentId && removed.status === "in_progress") {
-      await tx
-        .update(appointmentsTable)
-        .set({ status: "completed" })
-        .where(eq(appointmentsTable.id, removed.appointmentId));
+      await completeAppointmentAndAwardPointsInTx(tx, userId, removed.appointmentId);
     } else if (removed.appointmentId && removed.status === "waiting") {
-      await tx
-        .update(appointmentsTable)
-        .set({ status: "cancelled" })
+      const [existing] = await tx
+        .select()
+        .from(appointmentsTable)
         .where(and(
           eq(appointmentsTable.id, removed.appointmentId),
+          eq(appointmentsTable.userId, userId),
           eq(appointmentsTable.status, "pending"),
-        ));
+        ))
+        .for("update")
+        .limit(1);
+      const [cancelled] = existing
+        ? await tx
+          .update(appointmentsTable)
+          .set({
+            status: "cancelled",
+            pendingLoyaltyPointsRedeemed: 0,
+            pendingLoyaltyPointsEarned: 0,
+          })
+          .where(and(
+            eq(appointmentsTable.id, removed.appointmentId),
+            eq(appointmentsTable.userId, userId),
+            eq(appointmentsTable.status, "pending"),
+          ))
+          .returning()
+        : [];
+      if (cancelled) {
+        await reverseCancelledAppointmentLoyaltyInTx(tx, existing);
+      }
     }
     await autoAdvanceInTx(tx, userId);
     return removed;

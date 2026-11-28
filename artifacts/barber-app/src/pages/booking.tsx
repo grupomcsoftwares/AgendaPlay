@@ -272,7 +272,7 @@ function AppointmentChooser({
   onNewBooking,
 }: {
   appointments: PendingAppointmentSummary[];
-  onSelect: (token: string) => void;
+  onSelect: (token: string, action: "reschedule" | "cancel") => void;
   onNewBooking: () => void;
 }) {
   return (
@@ -353,7 +353,7 @@ function AppointmentChooser({
                 <button
                   type="button"
                   onClick={() => {
-                    if (appointment.cancelToken) onSelect(appointment.cancelToken);
+                    if (appointment.cancelToken) onSelect(appointment.cancelToken, "reschedule");
                   }}
                   className="rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5"
                   style={{
@@ -369,7 +369,7 @@ function AppointmentChooser({
                 <button
                   type="button"
                   onClick={() => {
-                    if (appointment.cancelToken) onSelect(appointment.cancelToken);
+                    if (appointment.cancelToken) onSelect(appointment.cancelToken, "cancel");
                   }}
                   className="rounded-xl py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5"
                   style={{
@@ -1514,9 +1514,10 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
     return (
       <AppointmentChooser
         appointments={activePendingAppointments}
-        onSelect={(token) => {
+        onSelect={(token, action) => {
           const query = new URLSearchParams({ fromChooser: "1" });
           if (shopId) query.set("shopId", shopId);
+          query.set("action", action);
           setLocation(`/agendamento/${encodeURIComponent(token)}?${query.toString()}`);
         }}
         onNewBooking={() => setLocation(`/booking?${shopId ? `shopId=${encodeURIComponent(shopId)}&` : ""}novo=1`)}
@@ -2886,7 +2887,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                         <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
                         {value === "now" && settings?.loyaltyConfig?.enabled && prepaymentBonusPoints > 0 && (
                           <p className="text-xs font-medium mt-1" style={{ color: AMBER }}>
-                            +{prepaymentBonusPoints.toLocaleString("pt-BR")} pontos após aprovação do Pix
+                            +{prepaymentBonusPoints.toLocaleString("pt-BR")} pontos após concluir o serviço
                           </p>
                         )}
                       </div>
