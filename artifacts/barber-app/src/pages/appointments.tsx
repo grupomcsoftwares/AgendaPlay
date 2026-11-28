@@ -744,7 +744,7 @@ export default function Appointments() {
                 <Plus className="h-4 w-4" /> Novo Agendamento
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:w-full sm:p-6">
               <DialogHeader>
                 <DialogTitle>
                   Agendar Horário · {format(formDate, "dd/MM/yyyy", { locale: ptBR })}
@@ -1055,7 +1055,7 @@ export default function Appointments() {
                   </label>
                 </div>
               )}
-              <DialogFooter>
+              <DialogFooter className="sticky bottom-0 z-10 mt-2 border-t border-border bg-background/95 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
                 <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
                 <Button
                   onClick={handleCreate}
