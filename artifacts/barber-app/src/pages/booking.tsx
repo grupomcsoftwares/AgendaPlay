@@ -2369,7 +2369,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                     <span className="text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" /> Total</span>
                     <span style={{ color: AMBER, fontWeight: 700 }}>
                       {settings?.smartSlots && scheduledDuration < totalDuration
-                        ? `${totalDuration} → ${scheduledDuration} min (modo inteligente)`
+                        ? `${totalDuration} → ${scheduledDuration} min`
                         : `${scheduledDuration} min`} · R$ {totalPrice.toFixed(2).replace(".", ",")}
                     </span>
                   </div>
