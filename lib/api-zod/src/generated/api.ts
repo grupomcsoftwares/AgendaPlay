@@ -949,6 +949,7 @@ export const GetAvailabilityQueryParams = zod.object({
 
 export const GetAvailabilityResponse = zod.object({
   "date": zod.string(),
+  "scheduledDuration": zod.number().int().describe('Service duration in minutes used by the available slots for this date.'),
   "dayClosed": zod.boolean(),
   "waitlistAvailable": zod.boolean().describe('Whether a future cancellation could still create a compatible slot on this date.'),
   "slots": zod.array(zod.object({

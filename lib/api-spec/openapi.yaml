@@ -1903,10 +1903,13 @@ components:
 
     Availability:
       type: object
-      required: [date, slots, dayClosed, waitlistAvailable]
+      required: [date, slots, dayClosed, waitlistAvailable, scheduledDuration]
       properties:
         date:
           type: string
+        scheduledDuration:
+          type: integer
+          description: Service duration in minutes used by the available slots for this date.
         dayClosed:
           type: boolean
         waitlistAvailable:

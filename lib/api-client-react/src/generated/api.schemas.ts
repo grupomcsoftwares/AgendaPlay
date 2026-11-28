@@ -397,6 +397,8 @@ export type AvailabilitySlotsItem = {
 
 export interface Availability {
   date: string;
+  /** Service duration in minutes used by the available slots for this date. */
+  scheduledDuration: number;
   dayClosed: boolean;
   /** Whether a future cancellation could still create a compatible slot on this date. */
   waitlistAvailable: boolean;

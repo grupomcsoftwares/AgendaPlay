@@ -764,7 +764,7 @@ router.get("/availability", async (req, res): Promise<void> => {
   // maxBookingDays is the number of selectable calendar days including today.
   // For example, a 7-day window exposes today through today + 6.
   if (daysDiff >= maxBookingDays) {
-    res.json({ date, dayClosed: true, waitlistAvailable: false, slots: [] });
+    res.json({ date, scheduledDuration: duration, dayClosed: true, waitlistAvailable: false, slots: [] });
     return;
   }
 
@@ -782,7 +782,7 @@ router.get("/availability", async (req, res): Promise<void> => {
   const day: DaySchedule = weekly?.[dayKey] ?? defaults;
 
   if (day.closed) {
-    res.json({ date, dayClosed: true, waitlistAvailable: false, slots: [] });
+    res.json({ date, scheduledDuration: duration, dayClosed: true, waitlistAvailable: false, slots: [] });
     return;
   }
 
@@ -833,6 +833,7 @@ router.get("/availability", async (req, res): Promise<void> => {
   const slots: Array<{ time: string; available: boolean }> = [];
   const fallbackBufferSlots: string[] = [];
   let hasAvailableSlotAfterBuffer = false;
+  let scheduledDuration = duration;
   // Smart Slots adapts its granularity to the day's demand. On an empty day
   // the service duration avoids an unnecessarily long list; as the schedule
   // fills up, smaller increments expose useful gaps between appointments.
@@ -956,6 +957,9 @@ router.get("/availability", async (req, res): Promise<void> => {
             start < nowMin + minAdvanceMinutes;
           return !isBeforeCurrentMinute && !insidePublicBuffer;
         });
+    if (normalStarts.length === 0 && flexibleStarts.length > 0) {
+      scheduledDuration = flexibleDuration;
+    }
     for (const start of normalStarts.length > 0 ? normalStarts : flexibleStarts) {
       const time = formatSlotMinute(start);
       const existingSlot = slots.find((slot) => slot.time === time);
@@ -969,7 +973,7 @@ router.get("/availability", async (req, res): Promise<void> => {
 
   const waitlistAvailable = nowMin < 0 || nowMin + duration <= closeMin;
   slots.sort((a, b) => parseHHMM(a.time) - parseHHMM(b.time));
-  res.json({ date, dayClosed: false, waitlistAvailable, slots });
+  res.json({ date, scheduledDuration, dayClosed: false, waitlistAvailable, slots });
 });
 
 router.post("/appointments", async (req, res): Promise<void> => {

@@ -1113,9 +1113,6 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   // Price and time benefits can come from different matching combos.
   const comboTimeDiscount = bestTimeCombo?.timeDiscountMinutes ?? 0;
   const totalDuration = Math.max(5, totalDurationRaw - comboTimeDiscount);
-  const scheduledDuration = settings?.smartSlots
-    ? Math.max(5, totalDuration - 5)
-    : totalDuration;
 
   // For percentage combos, apply the discount only to the services that are
   // part of the combo — not to every selected service. A fixed-value combo
@@ -1412,16 +1409,19 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
   const availabilityParams = {
     ...(shopId ? { shopId } : {}),
     date: dateKey,
-    serviceDuration: scheduledDuration,
+    serviceDuration: totalDuration,
     ...(availabilityBarberId ? { barberId: availabilityBarberId } : {}),
   };
   const { data: availability, isFetching: loadingSlots } = useGetAvailability(
     availabilityParams,
     { query: {
       queryKey: getGetAvailabilityQueryKey(availabilityParams),
-      enabled: step === 3 && scheduledDuration > 0 && !pickingBarber && !isBookingDateClosed(formData.date),
+      enabled: step === 3 && totalDuration > 0 && !pickingBarber && !isBookingDateClosed(formData.date),
     } }
   );
+  const scheduledDuration = availability?.date === dateKey
+    ? availability.scheduledDuration
+    : totalDuration;
   const joinWaitlist = useJoinWaitlist();
   const leaveWaitlist = useLeaveWaitlist();
   const [joiningWaitlist, setJoiningWaitlist] = useState(false);
