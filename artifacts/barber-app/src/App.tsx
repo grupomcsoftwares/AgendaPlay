@@ -11,6 +11,7 @@ import Dashboard from "./pages/dashboard";
 import Services from "./pages/services";
 import Barbers from "./pages/barbers";
 import Clients from "./pages/clients";
+import LoyaltyPoints from "./pages/loyalty";
 import Settings from "./pages/settings";
 import Subscription from "./pages/subscription";
 import Queue from "./pages/queue";
@@ -123,6 +124,11 @@ function Router() {
       <Route path="/clients">
         <ProtectedRoute>
           <Sidebar><Clients /></Sidebar>
+        </ProtectedRoute>
+      </Route>
+      <Route path="/loyalty">
+        <ProtectedRoute>
+          <Sidebar><LoyaltyPoints /></Sidebar>
         </ProtectedRoute>
       </Route>
       <Route path="/services">
