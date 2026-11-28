@@ -23,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
 import { Textarea } from "@/components/ui/textarea";
-import { Scissors, Calendar as CalendarIcon, CalendarClock, Clock, User, UsersRound, ChevronRight, ChevronLeft, DollarSign, CreditCard, Banknote, Check, Copy, X, Star, AlertTriangle, KeyRound } from "lucide-react";
+import { Scissors, Calendar as CalendarIcon, CalendarClock, Clock, User, UsersRound, ChevronRight, ChevronLeft, CirclePlus, Phone, DollarSign, CreditCard, Banknote, Check, Copy, X, Star, AlertTriangle, KeyRound } from "lucide-react";
 
 const AMBER = "hsl(38 88% 55%)";
 const AMBER_SOFT = "hsl(38 88% 55% / 0.15)";
@@ -1527,46 +1527,101 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
 
   if (familyPickerVisible && !adminUser) {
     return (
-      <div className="min-h-screen bg-background text-foreground px-4 py-10 flex items-center justify-center">
-        <div className="w-full max-w-md space-y-6">
-          <div className="text-center space-y-2">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border" style={{ borderColor: AMBER, backgroundColor: AMBER_SOFT, color: AMBER }}>
-              <UsersRound className="h-8 w-8" aria-hidden="true" />
-            </div>
-            <h1 className="text-2xl font-bold">Quem vai cortar o cabelo?</h1>
-            <p className="text-sm text-muted-foreground">
-              Escolha você ou um familiar. O telefone continua sendo o contato do agendamento.
-            </p>
+      <div
+        className="min-h-screen px-5 py-7 text-foreground sm:px-8 sm:py-10"
+        style={{
+          background: `radial-gradient(ellipse at 50% -20%, ${AMBER_SOFT.replace("0.15", "0.11")}, transparent 48%), hsl(var(--background))`,
+        }}
+      >
+        <div className="mx-auto w-full max-w-[440px]">
+          <div className="mb-10 flex items-center gap-2">
+            <span
+              className="flex h-8 w-8 items-center justify-center rounded-xl border"
+              style={{ borderColor: "hsl(38 88% 55% / 0.4)", backgroundColor: AMBER_SOFT, color: AMBER }}
+            >
+              <Scissors className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.17em]" style={{ color: AMBER }}>
+              AgendaPlay
+            </span>
           </div>
 
+          <header className="mb-8">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em]" style={{ color: AMBER }}>
+              Para quem é o corte?
+            </p>
+            <h1 className="max-w-[360px] text-[34px] font-bold leading-[1.08] tracking-[-0.045em] sm:text-[39px]">
+              Quem vai cortar o cabelo?
+            </h1>
+            <p className="mt-3 max-w-[370px] text-sm leading-6 text-muted-foreground">
+              Escolha você ou um familiar. O telefone continua sendo o contato do agendamento.
+            </p>
+          </header>
+
           {addingFamilyMember ? (
-            <div className="space-y-4 rounded-2xl border border-border bg-card p-4" data-testid="family-member-form">
-              <div className="space-y-2">
-                <Label htmlFor="family-first-name">Nome</Label>
-                <Input
-                  id="family-first-name"
-                  data-testid="input-family-first-name"
-                  value={formData.name}
-                  onChange={(event) => setFormData((previous) => ({ ...previous, name: event.target.value }))}
-                  placeholder="Nome"
-                  autoFocus
-                />
+            <div
+              className="space-y-5 rounded-[22px] border p-5 sm:p-6"
+              style={{
+                backgroundColor: "hsl(0 0% 8%)",
+                borderColor: "hsl(0 0% 20%)",
+                boxShadow: "0 16px 36px rgba(0, 0, 0, .18)",
+              }}
+              data-testid="family-member-form"
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px] border"
+                  style={{ borderColor: "hsl(38 88% 55% / 0.2)", backgroundColor: "hsl(38 30% 12%)", color: AMBER }}
+                >
+                  <CirclePlus className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="text-[17px] font-bold">Adicionar familiar</h2>
+                  <p className="mt-1 text-[13px] text-muted-foreground">
+                    Informe o nome de quem vai receber o corte.
+                  </p>
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="family-last-name">Sobrenome</Label>
-                <Input
-                  id="family-last-name"
-                  data-testid="input-family-last-name"
-                  value={formData.lastName}
-                  onChange={(event) => setFormData((previous) => ({ ...previous, lastName: event.target.value }))}
-                  placeholder="Sobrenome"
-                />
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="family-first-name" className="text-xs font-semibold">Nome</Label>
+                  <Input
+                    id="family-first-name"
+                    data-testid="input-family-first-name"
+                    value={formData.name}
+                    onChange={(event) => setFormData((previous) => ({ ...previous, name: event.target.value }))}
+                    placeholder="Nome"
+                    autoFocus
+                    className="h-12 rounded-xl px-4"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="family-last-name" className="text-xs font-semibold">Sobrenome</Label>
+                  <Input
+                    id="family-last-name"
+                    data-testid="input-family-last-name"
+                    value={formData.lastName}
+                    onChange={(event) => setFormData((previous) => ({ ...previous, lastName: event.target.value }))}
+                    placeholder="Sobrenome"
+                    className="h-12 rounded-xl px-4"
+                  />
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Contato: {formData.phone}
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                <Button type="button" variant="outline" onClick={handleCancelAddingFamilyMember}>
+              <div
+                className="flex items-start gap-3 rounded-xl border px-4 py-3 text-xs leading-5"
+                style={{ borderColor: "hsl(38 88% 55% / 0.15)", backgroundColor: "hsl(38 30% 10%)", color: "hsl(42 26% 72%)" }}
+              >
+                <Phone className="mt-0.5 h-4 w-4 shrink-0" style={{ color: AMBER }} aria-hidden="true" />
+                <p>O telefone informado nos dados de contato continua valendo para todos da família.</p>
+              </div>
+              <div className="grid grid-cols-[.8fr_1.2fr] gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleCancelAddingFamilyMember}
+                  className="h-12 rounded-xl font-semibold"
+                >
+                  <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
                   Voltar
                 </Button>
                 <Button
@@ -1574,50 +1629,82 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                   data-testid="button-continue-family-member"
                   disabled={!formData.name.trim() || !formData.lastName.trim()}
                   onClick={handleContinueWithNewFamilyMember}
-                  style={{ backgroundColor: AMBER_DEEP, color: "white" }}
+                  className="h-12 rounded-xl font-semibold"
+                  style={{ backgroundColor: AMBER_DEEP, color: "hsl(0 0% 8%)" }}
                 >
                   Continuar
+                  <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
             </div>
           ) : (
-            <div className="space-y-3" data-testid="family-member-picker">
-              {familyProfiles.map((profile, index) => (
-                <button
-                  key={`${normalizeFamilyPhone(profile.phone)}-${profile.name}-${profile.lastName}-${index}`}
-                  type="button"
-                  data-testid={`button-family-profile-${index}`}
-                  onClick={() => handleSelectFamilyProfile(profile)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-amber-400"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: AMBER_SOFT, color: AMBER }}>
-                    {profile.isPrimary
-                      ? <User className="h-5 w-5" aria-hidden="true" />
-                      : <UsersRound className="h-5 w-5" aria-hidden="true" />}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{profile.name} {profile.lastName}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {profile.isPrimary ? "Você" : "Familiar"}
+            <div data-testid="family-member-picker">
+              <div className="mb-3 flex items-center justify-between px-1">
+                <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                  Perfis disponíveis
+                </h2>
+                <span className="text-[11px] font-medium text-muted-foreground">
+                  {familyProfiles.length} {familyProfiles.length === 1 ? "perfil" : "perfis"}
+                </span>
+              </div>
+              <div className="space-y-3">
+                {familyProfiles.map((profile, index) => (
+                  <button
+                    key={`${normalizeFamilyPhone(profile.phone)}-${profile.name}-${profile.lastName}-${index}`}
+                    type="button"
+                    data-testid={`button-family-profile-${index}`}
+                    aria-label={`Agendar para ${profile.name} ${profile.lastName}`}
+                    onClick={() => handleSelectFamilyProfile(profile)}
+                    className="group flex w-full items-center gap-4 rounded-[20px] border p-4 text-left transition-all hover:-translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                    style={{
+                      backgroundColor: "hsl(0 0% 8%)",
+                      borderColor: "hsl(0 0% 20%)",
+                      boxShadow: "0 16px 36px rgba(0, 0, 0, .18)",
+                    }}
+                  >
+                    <span
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px]"
+                      style={{
+                        backgroundColor: profile.isPrimary ? AMBER : "hsl(0 0% 13%)",
+                        color: profile.isPrimary ? "hsl(0 0% 8%)" : AMBER,
+                      }}
+                    >
+                      {profile.isPrimary
+                        ? <User className="h-5 w-5" aria-hidden="true" />
+                        : <UsersRound className="h-5 w-5" aria-hidden="true" />}
                     </span>
-                  </span>
-                  <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button>
-              ))}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-base font-bold tracking-[-0.02em]">
+                        {profile.name} {profile.lastName}
+                      </span>
+                      <span className="mt-1 block text-xs font-medium text-muted-foreground">
+                        {profile.isPrimary ? "Você" : "Familiar"}
+                      </span>
+                    </span>
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition-colors group-hover:bg-amber-400/10"
+                      style={{ borderColor: "hsl(38 88% 55% / 0.4)", color: AMBER }}
+                    >
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </button>
+                ))}
+              </div>
               <Button
                 type="button"
                 data-testid="button-add-family-member"
                 variant="outline"
-                className="h-12 w-full"
+                className="mt-4 h-[58px] w-full rounded-[17px] border-dashed font-bold"
+                style={{ borderColor: "hsl(38 88% 55% / 0.4)", backgroundColor: "hsl(38 30% 10%)", color: AMBER }}
                 onClick={handleAddFamilyMember}
               >
-                <UsersRound className="mr-2 h-4 w-4" aria-hidden="true" />
+                <CirclePlus className="mr-2 h-[18px] w-[18px]" aria-hidden="true" />
                 Agendar para outra pessoa
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                className="w-full text-muted-foreground"
+                className="mt-3 h-11 w-full rounded-xl text-[13px] font-semibold text-muted-foreground hover:bg-white/5"
                 onClick={() => {
                   setFamilyPickerVisible(false);
                   setStep(0);
@@ -1625,6 +1712,13 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
               >
                 Voltar aos dados de contato
               </Button>
+              <div
+                className="mt-4 flex items-center justify-center gap-2 px-2 text-center text-[11px] leading-5"
+                style={{ color: "hsl(0 0% 52%)" }}
+              >
+                <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <p>O telefone de contato é compartilhado por todos os perfis da família.</p>
+              </div>
             </div>
           )}
         </div>
