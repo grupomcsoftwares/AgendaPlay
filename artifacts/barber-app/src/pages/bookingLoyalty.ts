@@ -18,3 +18,22 @@ export function hasAdditionalPaidServiceAbovePoints(
     service.price > pointsValue,
   );
 }
+
+export function hasAvailableRedemptionPair(
+  services: Array<{ serviceId: number; price: number }>,
+  pointsValue: number,
+  excludedPairs: Array<[number, number]> = [],
+): boolean {
+  return services.some((targetService) =>
+    canRedeemPointsOnService(targetService.price, pointsValue) &&
+    services.some((paidService) =>
+      paidService.serviceId !== targetService.serviceId &&
+      Number.isFinite(paidService.price) &&
+      paidService.price > pointsValue &&
+      !excludedPairs.some(([firstId, secondId]) =>
+        (firstId === targetService.serviceId && secondId === paidService.serviceId) ||
+        (firstId === paidService.serviceId && secondId === targetService.serviceId)
+      )
+    )
+  );
+}

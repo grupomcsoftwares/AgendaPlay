@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   canRedeemPointsOnService,
   hasAdditionalPaidServiceAbovePoints,
+  hasAvailableRedemptionPair,
 } from "./bookingLoyalty.ts";
 
 test("points can redeem a service that costs no more than their value", () => {
@@ -39,4 +40,15 @@ test("requires a separate, non-redeemed service priced above the points value", 
     ),
     false,
   );
+});
+
+test("shows points only when the catalog contains a compatible service pair", () => {
+  const catalog = [
+    { serviceId: 10, price: 5 },
+    { serviceId: 20, price: 15 },
+  ];
+  assert.equal(hasAvailableRedemptionPair(catalog, 5), true);
+  assert.equal(hasAvailableRedemptionPair([{ serviceId: 10, price: 5 }], 5), false);
+  assert.equal(hasAvailableRedemptionPair([{ serviceId: 20, price: 15 }], 5), false);
+  assert.equal(hasAvailableRedemptionPair(catalog, 5, [[10, 20]]), false);
 });

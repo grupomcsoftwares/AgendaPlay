@@ -9,6 +9,7 @@ import {
 import {
   canRedeemPointsOnService,
   hasAdditionalPaidServiceAbovePoints,
+  hasAvailableRedemptionPair,
 } from "./bookingLoyalty";
 import {
   familyProfilesForPhone,
@@ -1154,21 +1155,6 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
     .reduce((acc, s) => acc + getEffectiveServicePrice(s, formData.date), 0);
   // Remaining discount budget available for additional redemptions
   const loyaltyRemainingDiscount = Math.max(0, loyaltyAvailableDiscount - loyaltyAlreadyCommitted);
-  // Expiration guidance is useful only when a redemption target and a
-  // separate qualifying paid service exist in the catalog.
-  const hasRedeemableService = loyaltyBalance?.enabled === true &&
-    loyaltyAvailableDiscount > 0 &&
-    eligibleServicesAll.some((service) =>
-      canRedeemPointsOnService(getEffectiveServicePrice(service, formData.date), loyaltyAvailableDiscount) &&
-      hasAdditionalPaidServiceAbovePoints(
-        eligibleServicesAll.map((candidate) => ({
-          serviceId: candidate.id,
-          price: getEffectiveServicePrice(candidate, formData.date),
-        })),
-        service.id,
-        loyaltyAvailableDiscount,
-      ),
-    );
   // Auto-clear plan selection when loyalty is active (can't combine)
   useEffect(() => {
     if (useLoyaltyPoints && formData.usePlan) {
@@ -1370,6 +1356,19 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
             : item as ServiceExclusion
         )
         .filter(e => e.enabled !== false);
+
+  // Do not expose points in the public booking flow unless the catalog has
+  // both a redeemable service and a compatible, higher-priced paid service.
+  const hasRedeemableService = loyaltyBalance?.enabled === true &&
+    loyaltyAvailableDiscount > 0 &&
+    hasAvailableRedemptionPair(
+      eligibleServicesAll.map((service) => ({
+        serviceId: service.id,
+        price: getEffectiveServicePrice(service, formData.date),
+      })),
+      loyaltyAvailableDiscount,
+      serviceExclusions.map((exclusion) => exclusion.services),
+    );
 
   const handleToggleService = (serviceId: number) => {
     setFormData(prev => {
@@ -2159,6 +2158,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                 const cardPriceDisplay = getServiceCardPriceDisplay(service, formData.date, showServicePrices);
                 const isRedeemed = redeemedServiceIds.includes(service.id);
                 const canRedeemTarget = loyaltyBalance?.enabled === true &&
+                  hasRedeemableService &&
                   canRedeemPointsOnService(effectivePrice, loyaltyRemainingDiscount);
                 const hasQualifyingPaidService = hasAdditionalPaidServiceAbovePoints(
                   selectedServices.map((selectedService) => ({
@@ -3075,7 +3075,7 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-base">{title}</p>
                         <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
-                        {value === "now" && settings?.loyaltyConfig?.enabled && prepaymentBonusPoints > 0 && (
+                        {value === "now" && settings?.loyaltyConfig?.enabled && prepaymentBonusPoints > 0 && hasRedeemableService && (
                           <p className="text-xs font-medium mt-1" style={{ color: AMBER }}>
                             +{prepaymentBonusPoints.toLocaleString("pt-BR")} pontos após concluir o serviço
                           </p>
