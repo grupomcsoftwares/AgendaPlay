@@ -15,6 +15,7 @@ export const appointmentsTable = pgTable("appointments", {
   servicePrice: numeric("service_price", { precision: 10, scale: 2 }).notNull(),
   serviceDuration: integer("service_duration").notNull(),
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }).notNull(),
+  customerRescheduledAt: timestamp("customer_rescheduled_at", { withTimezone: true }),
   status: text("status").notNull().default("pending"),
   paymentMethod: text("payment_method").notNull().default("on_site"),
   coveredByPlan: boolean("covered_by_plan").notNull().default(false),

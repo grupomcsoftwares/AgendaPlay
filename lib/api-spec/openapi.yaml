@@ -1695,7 +1695,7 @@ components:
 
     Appointment:
       type: object
-      required: [id, userId, clientName, bookedForAnotherPerson, serviceName, scheduledAt, status, servicePrice, serviceDuration]
+      required: [id, userId, clientName, bookedForAnotherPerson, serviceName, scheduledAt, customerRescheduledAt, status, servicePrice, serviceDuration]
       properties:
         id:
           type: integer
@@ -1722,6 +1722,9 @@ components:
           type: integer
         scheduledAt:
           type: string
+        customerRescheduledAt:
+          type: ["string", "null"]
+          description: Timestamp of the most recent schedule change made by the customer through the public link.
         status:
           type: string
         paymentMethod:

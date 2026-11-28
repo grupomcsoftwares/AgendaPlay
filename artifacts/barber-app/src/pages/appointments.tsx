@@ -1274,8 +1274,13 @@ export default function Appointments() {
                       <span className="font-semibold text-base text-muted-foreground">{format(new Date(new Date(apt.scheduledAt).getTime() + apt.serviceDuration * 60000), "HH:mm")}</span>
                       <span className="text-sm text-muted-foreground">{format(new Date(apt.scheduledAt), "dd/MM/yyyy", { locale: ptBR })}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex flex-col items-end gap-1 shrink-0">
                       {getStatusBadge(apt.status)}
+                      {apt.customerRescheduledAt && (
+                        <span className="text-[10px] leading-tight text-amber-400">
+                          Cliente trocou o horário
+                        </span>
+                      )}
                     </div>
                   </div>
                   {/* Row 2: client + service */}
@@ -1411,7 +1416,16 @@ export default function Appointments() {
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground">{apt.barberName ?? "—"}</TableCell>
                       <TableCell>{getPaymentBadge(apt.paymentMethod ?? "on_site")}</TableCell>
-                      <TableCell>{getStatusBadge(apt.status)}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col items-start gap-1">
+                          {getStatusBadge(apt.status)}
+                          {apt.customerRescheduledAt && (
+                            <span className="text-[11px] leading-tight text-amber-400">
+                              Cliente trocou o horário
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           {apt.status === 'pending_payment' && (

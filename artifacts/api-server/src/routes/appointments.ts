@@ -416,6 +416,7 @@ function formatAppointment(a: typeof appointmentsTable.$inferSelect) {
     ...rest,
     servicePrice: parseFloat(a.servicePrice),
     scheduledAt: a.scheduledAt.toISOString(),
+    customerRescheduledAt: a.customerRescheduledAt?.toISOString() ?? null,
     createdAt: a.createdAt.toISOString(),
   };
 }
@@ -425,6 +426,7 @@ function formatAppointmentWithToken(a: typeof appointmentsTable.$inferSelect) {
     ...a,
     servicePrice: parseFloat(a.servicePrice),
     scheduledAt: a.scheduledAt.toISOString(),
+    customerRescheduledAt: a.customerRescheduledAt?.toISOString() ?? null,
     createdAt: a.createdAt.toISOString(),
   };
 }
@@ -2439,6 +2441,9 @@ router.post("/appointments/by-token/:token/reschedule", async (req, res): Promis
     }
 
     const updateSet: Record<string, unknown> = { scheduledAt: newDate };
+    if (existing.scheduledAt.getTime() !== newDate.getTime()) {
+      updateSet.customerRescheduledAt = new Date();
+    }
     if (typeof req.body?.barberId === "number" && req.body.barberId !== existing.barberId) {
       updateSet.barberId = req.body.barberId;
       updateSet.barberName = overrideBarberName ?? null;

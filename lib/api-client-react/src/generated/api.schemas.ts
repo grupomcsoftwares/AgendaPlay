@@ -256,6 +256,11 @@ export interface Appointment {
   servicePrice: number;
   serviceDuration: number;
   scheduledAt: string;
+  /**
+     * Timestamp of the most recent schedule change made by the customer through the public link.
+     * @nullable
+     */
+  customerRescheduledAt: string | null;
   status: string;
   paymentMethod?: AppointmentPaymentMethod;
   coveredByPlan?: boolean;
