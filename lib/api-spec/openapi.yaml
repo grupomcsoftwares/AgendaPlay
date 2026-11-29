@@ -562,6 +562,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/Appointment"
 
+  /notifications:
+    get:
+      operationId: listAdminNotifications
+      tags: [notifications]
+      summary: List barber notifications
+      responses:
+        "200":
+          description: Persistent notifications for the authenticated shop
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdminNotification"
+  /notifications/read:
+    post:
+      operationId: markAdminNotificationsRead
+      tags: [notifications]
+      summary: Mark all notifications as read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MarkAdminNotificationsReadInput"
+      responses:
+        "200":
+          description: Notifications marked as read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationReadResult"
+  /notifications/{id}:
+    delete:
+      operationId: deleteAdminNotification
+      tags: [notifications]
+      summary: Delete a notification from the authenticated shop
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Notification deleted
+
   /waitlist:
     post:
       operationId: joinWaitlist
@@ -1812,6 +1859,42 @@ components:
           enum: [DUPLICATE_CLIENT_ACTIVE_APPOINTMENT]
         error:
           type: string
+
+    AdminNotification:
+      type: object
+      required: [id, type, appointmentId, clientName, serviceName, scheduledAt, cancelledBy, createdAt, readAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [appointment_cancelled]
+        appointmentId:
+          type: integer
+        clientName:
+          type: string
+        serviceName:
+          type: string
+        scheduledAt:
+          type: string
+        cancelledBy:
+          type: string
+          enum: [client, barber]
+        createdAt:
+          type: string
+        readAt:
+          type: ["string", "null"]
+
+    MarkAdminNotificationsReadInput:
+      type: object
+      description: Empty object; marks all notifications for the authenticated shop as read.
+
+    NotificationReadResult:
+      type: object
+      required: [updated]
+      properties:
+        updated:
+          type: integer
 
     AppointmentRecoveryInput:
       type: object

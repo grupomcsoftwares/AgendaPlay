@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request } from "express";
 import { eq, and, gte, gt, lt, sql, inArray } from "drizzle-orm";
 import { requireActiveAuth } from "../middleware/accountActive.js";
-import { db, appointmentsTable, queueTable, servicesTable, serviceDayPricingTable, comboDiscountsTable, settingsTable, barbersTable, usersTable, loyaltyPointsTable, clientsTable, clientSubscriptionsTable, subscriptionPlansTable, clientReengagementPushSubscriptionsTable, type DaySchedule, type WeeklySchedule, type LoyaltyConfig } from "@workspace/db";
+import { db, appointmentsTable, adminNotificationsTable, queueTable, servicesTable, serviceDayPricingTable, comboDiscountsTable, settingsTable, barbersTable, usersTable, loyaltyPointsTable, clientsTable, clientSubscriptionsTable, subscriptionPlansTable, clientReengagementPushSubscriptionsTable, type DaySchedule, type WeeklySchedule, type LoyaltyConfig } from "@workspace/db";
 import { isBarberAllowedForService } from "./barbers.js";
 import { sendAdminPush, sendClientAppointmentPush } from "./push.js";
 import { offerNextWaitlistForSlot } from "../waitlistService.js";
@@ -2305,6 +2305,15 @@ router.post("/appointments/by-token/:token/cancel", async (req, res): Promise<vo
     await tx.delete(queueTable).where(eq(queueTable.appointmentId, existing.id));
 
     await reverseCancelledAppointmentLoyaltyInTx(tx, existing);
+    await tx.insert(adminNotificationsTable).values({
+      userId: updated.userId,
+      type: "appointment_cancelled",
+      appointmentId: updated.id,
+      clientName: updated.clientName,
+      serviceName: updated.serviceName,
+      scheduledAt: updated.scheduledAt,
+      cancelledBy: "client",
+    });
 
     return { appointment: updated };
   });
@@ -2570,6 +2579,15 @@ router.post("/appointments/:id/cancel", requireActiveAuth, async (req, res): Pro
     await tx.delete(queueTable).where(eq(queueTable.appointmentId, params.data.id));
 
     await reverseCancelledAppointmentLoyaltyInTx(tx, existing);
+    await tx.insert(adminNotificationsTable).values({
+      userId: a.userId,
+      type: "appointment_cancelled",
+      appointmentId: a.id,
+      clientName: a.clientName,
+      serviceName: a.serviceName,
+      scheduledAt: a.scheduledAt,
+      cancelledBy: "barber",
+    });
 
     return { appointment: a };
   });

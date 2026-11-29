@@ -18,6 +18,7 @@ import shopRouter from "./shop.js";
 import pushRouter from "./push.js";
 import waitlistRouter from "./waitlist.js";
 import presenceRouter from "./presence.js";
+import notificationsRouter from "./notifications.js";
 import { requireAccess } from "../middleware/accountActive.js";
 
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
@@ -38,6 +39,7 @@ router.use(stripeRouter);
 router.use(healthRouter);
 router.use(shopRouter);
 router.use(presenceRouter);
+router.use(notificationsRouter);
 
 // services and appointments contain both public and admin routes;
 // requireAuth is applied at individual route level inside those files.

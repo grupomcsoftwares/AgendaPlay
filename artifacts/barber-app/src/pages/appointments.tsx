@@ -22,6 +22,7 @@ import {
   useGetAvailability,
   getGetAvailabilityQueryKey,
   getGetDashboardSummaryQueryKey,
+  getListAdminNotificationsQueryKey,
   useGetSettings,
   getGetSettingsQueryKey,
   useListComboDiscounts,
@@ -627,6 +628,9 @@ export default function Appointments() {
       {
         onSuccess: () => {
           invalidate();
+          void queryClient.invalidateQueries({
+            queryKey: getListAdminNotificationsQueryKey(),
+          });
           setCancelTarget(null);
           toast({ title: "Agendamento cancelado" });
         },

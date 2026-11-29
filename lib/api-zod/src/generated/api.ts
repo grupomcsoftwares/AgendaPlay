@@ -777,6 +777,45 @@ export const RescheduleAppointmentByTokenResponse = zod.object({
 
 
 /**
+ * @summary List barber notifications
+ */
+export const ListAdminNotificationsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "type": zod.enum(['appointment_cancelled']),
+  "appointmentId": zod.number().int(),
+  "clientName": zod.string(),
+  "serviceName": zod.string(),
+  "scheduledAt": zod.string(),
+  "cancelledBy": zod.enum(['client', 'barber']),
+  "createdAt": zod.string(),
+  "readAt": zod.string().nullable()
+})
+export const ListAdminNotificationsResponse = zod.array(ListAdminNotificationsResponseItem)
+
+
+/**
+ * @summary Mark all notifications as read
+ */
+export const MarkAdminNotificationsReadBody = zod.object({
+
+}).passthrough().describe('Empty object; marks all notifications for the authenticated shop as read.')
+
+export const MarkAdminNotificationsReadResponse = zod.object({
+  "updated": zod.number().int()
+})
+
+
+/**
+ * @summary Delete a notification from the authenticated shop
+ */
+export const DeleteAdminNotificationParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteAdminNotificationResponse = zod.void()
+
+
+/**
  * @summary Join the public waitlist for a fully booked date
  */
 export const JoinWaitlistBody = zod.object({

@@ -320,6 +320,43 @@ export interface DuplicateAppointmentError {
   error: string;
 }
 
+export type AdminNotificationType = typeof AdminNotificationType[keyof typeof AdminNotificationType];
+
+
+export const AdminNotificationType = {
+  appointment_cancelled: 'appointment_cancelled',
+} as const;
+
+export type AdminNotificationCancelledBy = typeof AdminNotificationCancelledBy[keyof typeof AdminNotificationCancelledBy];
+
+
+export const AdminNotificationCancelledBy = {
+  client: 'client',
+  barber: 'barber',
+} as const;
+
+export interface AdminNotification {
+  id: number;
+  type: AdminNotificationType;
+  appointmentId: number;
+  clientName: string;
+  serviceName: string;
+  scheduledAt: string;
+  cancelledBy: AdminNotificationCancelledBy;
+  createdAt: string;
+  /** @nullable */
+  readAt: string | null;
+}
+
+/**
+ * Empty object; marks all notifications for the authenticated shop as read.
+ */
+export interface MarkAdminNotificationsReadInput { [key: string]: unknown }
+
+export interface NotificationReadResult {
+  updated: number;
+}
+
 export interface AppointmentRecoveryInput {
   /**
      * Shop owner user ID associated with the appointment link
