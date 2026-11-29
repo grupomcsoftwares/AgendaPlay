@@ -292,6 +292,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Appointment"
+        "409":
+          description: A client with the same name already has an active appointment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DuplicateAppointmentError"
 
   /appointments/recover:
     post:
@@ -1796,6 +1802,16 @@ components:
             Barber explicitly confirmed booking past the subscriber's monthly
             appointment limit. When absent or false the server rejects the
             request with 422 SUBSCRIPTION_MONTHLY_LIMIT_REACHED.
+
+    DuplicateAppointmentError:
+      type: object
+      required: [code, error]
+      properties:
+        code:
+          type: string
+          enum: [DUPLICATE_CLIENT_ACTIVE_APPOINTMENT]
+        error:
+          type: string
 
     AppointmentRecoveryInput:
       type: object

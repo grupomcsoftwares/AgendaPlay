@@ -39,6 +39,7 @@ import type {
   ComboDiscount,
   ComboDiscountInput,
   DashboardSummary,
+  DuplicateAppointmentError,
   FinancialSummary,
   GetAvailabilityParams,
   GetFinancialSummaryParams,
@@ -1131,7 +1132,7 @@ return customFetch<Appointment>(getCreateAppointmentUrl(),
 
 export const getCreateAppointmentMutationKey = () => ['createAppointment'] as const;
 
-export const getCreateAppointmentMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateAppointmentMutationOptions = <TError = ErrorType<DuplicateAppointmentError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAppointment>>, TError,CreateAppointmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createAppointment>>, TError,CreateAppointmentMutationVariables, TContext> => {
 
@@ -1160,13 +1161,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateAppointmentMutationResult = NonNullable<Awaited<ReturnType<typeof createAppointment>>>
     export type CreateAppointmentMutationBody = BodyType<AppointmentInput>
-    export type CreateAppointmentMutationError = ErrorType<unknown>
+    export type CreateAppointmentMutationError = ErrorType<DuplicateAppointmentError>
     export type CreateAppointmentMutationVariables = {data: BodyType<AppointmentInput>}
 
     /**
  * @summary Create an appointment
  */
-export const useCreateAppointment = <TError = ErrorType<unknown>,
+export const useCreateAppointment = <TError = ErrorType<DuplicateAppointmentError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAppointment>>, TError,CreateAppointmentMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createAppointment>>,

@@ -18,6 +18,7 @@ import { validateLoyaltyRedemptionSelection } from "../lib/loyaltyRedemption.js"
 import { reverseCancelledAppointmentLoyaltyInTx } from "../lib/appointmentLoyaltyCancellation.js";
 import { completeAppointmentAndAwardPointsInTx } from "../lib/appointmentCompletion.js";
 import { applyAppointmentLoyaltyOutcome } from "../lib/appointmentLoyaltyOutcome.js";
+import { normalizeAppointmentClientName } from "../lib/appointmentClientName.js";
 import {
   findAvailableSlotStarts,
   getFlexibleSlotDuration,
@@ -1338,11 +1339,32 @@ router.post("/appointments", async (req, res): Promise<void> => {
 
   let conflict = false;
   let redeemConflict = false;
+  let duplicateClientName = false;
   const awaitingPayment = parsed.data.paymentMethod === "now" && !isAdminBooking;
   const appointment = await db.transaction(async (tx) => {
     let hash = 0;
     for (let i = 0; i < localDate.length; i++) hash = ((hash << 5) - hash + localDate.charCodeAt(i)) | 0;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(742003, ${hash})`);
+
+    const normalizedClientName = normalizeAppointmentClientName(parsed.data.clientName);
+    if (normalizedClientName) {
+      // Serialize by shop and person name so simultaneous requests cannot create
+      // two active bookings for the same person on different dates.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(742005, hashtext(${`${shopId}:${normalizedClientName}`}))`);
+      const activeAppointments = await tx
+        .select({ clientName: appointmentsTable.clientName })
+        .from(appointmentsTable)
+        .where(and(
+          eq(appointmentsTable.userId, shopId),
+          sql`${appointmentsTable.status} NOT IN ('cancelled', 'no_show', 'payment_rejected', 'completed')`,
+        ));
+      if (activeAppointments.some((active) =>
+        normalizeAppointmentClientName(active.clientName) === normalizedClientName
+      )) {
+        duplicateClientName = true;
+        return null;
+      }
+    }
 
     const expirationDays = loyaltyConfig?.expirationDays ?? 0;
     if (expirationDays > 0 && loyaltyPhone) {
@@ -1594,6 +1616,13 @@ router.post("/appointments", async (req, res): Promise<void> => {
 
   if (redeemConflict) {
     res.status(409).json({ error: "Pontos já utilizados em outro agendamento simultâneo. Tente novamente." });
+    return;
+  }
+  if (duplicateClientName) {
+    res.status(409).json({
+      code: "DUPLICATE_CLIENT_ACTIVE_APPOINTMENT",
+      error: "Este cliente já possui um agendamento ativo. Aguarde a finalização ou escolha outro familiar.",
+    });
     return;
   }
   if (conflict || !appointment) {

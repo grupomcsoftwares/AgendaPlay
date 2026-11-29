@@ -308,6 +308,18 @@ export interface AppointmentInput {
   overrideLimitConfirmed?: boolean;
 }
 
+export type DuplicateAppointmentErrorCode = typeof DuplicateAppointmentErrorCode[keyof typeof DuplicateAppointmentErrorCode];
+
+
+export const DuplicateAppointmentErrorCode = {
+  DUPLICATE_CLIENT_ACTIVE_APPOINTMENT: 'DUPLICATE_CLIENT_ACTIVE_APPOINTMENT',
+} as const;
+
+export interface DuplicateAppointmentError {
+  code: DuplicateAppointmentErrorCode;
+  error: string;
+}
+
 export interface AppointmentRecoveryInput {
   /**
      * Shop owner user ID associated with the appointment link

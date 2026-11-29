@@ -37,6 +37,8 @@ export * from './comboDiscountInputDiscountType';
 export * from './commissionByBarber';
 export * from './dashboardSummary';
 export * from './daySchedule';
+export * from './duplicateAppointmentError';
+export * from './duplicateAppointmentErrorCode';
 export * from './financialSummary';
 export * from './getAvailabilityParams';
 export * from './getFinancialSummaryParams';
