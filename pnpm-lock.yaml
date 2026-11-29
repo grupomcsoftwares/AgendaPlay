@@ -203,7 +203,6 @@ overrides:
   node-gyp>undici: 8.12.2
   '@scalar/json-magic>undici': 8.12.2
   undici@8.11.2: 8.12.2
-  orval@<8.21.0: '>=8.21.0'
   orval@<8.22.0: '>=8.22.0'
   postcss-selector-parser@<7.1.6: '>=7.1.6'
   postcss@<8.5.10: '>=8.5.10'
