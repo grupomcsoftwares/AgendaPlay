@@ -2,7 +2,6 @@ import React, { useState, useCallback, useEffect, useMemo, useRef } from "react"
 import {
   View,
   Text,
-  Image,
   StyleSheet,
   Platform,
   AppState,
@@ -43,9 +42,10 @@ const MENU_ITEMS = [
   { id: "finance",      label: "Financeiro",      icon: "credit-card" as const, url: `${PROD_BASE}/financial` },
   { id: "subscription", label: "Assinatura",      icon: "credit-card" as const, url: `${PROD_BASE}/subscription` },
   { id: "settings",     label: "Configura\u00e7\u00f5es",   icon: "settings" as const,    url: `${PROD_BASE}/settings` },
+  { id: "support",      label: "Suporte",         icon: "instagram" as const, url: "https://www.instagram.com/mc_softwares/", external: true },
 ];
 
-const TV_MENU_ITEMS = MENU_ITEMS.filter(i => i.id !== "settings" && i.id !== "subscription");
+const TV_MENU_ITEMS = MENU_ITEMS.filter(i => i.id !== "settings" && i.id !== "subscription" && i.id !== "support");
 const APP_MENU_ITEMS = MENU_ITEMS.filter(i => i.id !== "queue");
 
 function getMobileRoute(url: string, isTV = false) {
@@ -143,26 +143,6 @@ export default function DashboardScreen() {
 
   const activeMenu = isTV ? TV_MENU_ITEMS : APP_MENU_ITEMS;
   const selectedItem = activeMenu.find((i) => i.id === selectedId) ?? activeMenu[0];
-  const subscriptionStatus = user
-    ? {
-        title: user.hasActiveSubscription
-          ? "Assinatura ativa"
-          : user.hasEverPaid
-            ? "Assinatura encerrada"
-            : user.trialExpired
-              ? "Teste grátis encerrado"
-              : "Período de teste",
-        detail: user.hasActiveSubscription
-          ? user.subscriptionDaysLeft != null
-            ? `${user.subscriptionDaysLeft} ${user.subscriptionDaysLeft === 1 ? "dia" : "dias"} até a renovação`
-            : "Plano ativo"
-          : user.hasEverPaid
-            ? "Acesse Assinatura para renovar"
-            : user.trialExpired
-              ? "Escolha um plano para continuar"
-              : `${user.trialDaysLeft} ${user.trialDaysLeft === 1 ? "dia restante" : "dias restantes"} no teste`,
-      }
-    : null;
 
   const handleLogout = useCallback(async () => {
     await logout();
@@ -170,6 +150,13 @@ export default function DashboardScreen() {
   }, [logout, router]);
 
   const handlePress = useCallback((item: (typeof MENU_ITEMS)[number]) => {
+    if (item.external) {
+      if (isPhone) setMenuOpen(false);
+      void Linking.openURL(item.url).catch(() => {
+        Alert.alert("Não foi possível abrir o Instagram", "Tente novamente em instantes.");
+      });
+      return;
+    }
     setSelectedId(item.id);
     rendererCrashAttemptsRef.current = 0;
     setWebViewError(null);
@@ -432,17 +419,6 @@ export default function DashboardScreen() {
                 );
               })}
 
-              {menuOpen && !isTV && subscriptionStatus && (
-                <View style={styles.subscriptionStatus} testID="mobile-subscription-status">
-                  <View style={styles.subscriptionStatusHeading}>
-                    <Feather name="credit-card" size={14} color="#c9a84c" />
-                    <Text style={styles.subscriptionStatusLabel}>Status do plano</Text>
-                  </View>
-                  <Text style={styles.subscriptionStatusTitle}>{subscriptionStatus.title}</Text>
-                  <Text style={styles.subscriptionStatusDetail}>{subscriptionStatus.detail}</Text>
-                </View>
-              )}
-
               {menuOpen && !isTV && (
                 <Pressable
                   style={({ pressed }) => [styles.logoutMenuItem, pressed && styles.logoutMenuItemPressed]}
@@ -452,17 +428,6 @@ export default function DashboardScreen() {
                   <Feather name="log-out" size={17} color="#ef4444" />
                   <Text style={styles.logoutMenuLabel}>Sair da conta</Text>
                 </Pressable>
-              )}
-
-              {menuOpen && (
-                <View style={styles.developerCard}>
-                  <Image
-                    source={require("../assets/images/mc-softwares-logo.png")}
-                    accessibilityLabel="Desenvolvido por MC Softwares"
-                    resizeMode="contain"
-                    style={styles.developerLogo}
-                  />
-                </View>
               )}
 
             </View>
@@ -770,52 +735,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: "#333",
-  },
-  developerCard: {
-    marginTop: 12,
-    marginHorizontal: 8,
-    paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#2a2a1a",
-    alignItems: "center",
-  },
-  developerLogo: {
-    width: 150,
-    height: 64,
-  },
-  subscriptionStatus: {
-    marginTop: 10,
-    marginHorizontal: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#2a2010",
-    backgroundColor: "#14120d",
-  },
-  subscriptionStatusHeading: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-  },
-  subscriptionStatusLabel: {
-    color: "#c9a84c",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  subscriptionStatusTitle: {
-    color: "#f5f5f5",
-    fontSize: 12,
-    fontWeight: "700",
-    marginTop: 7,
-  },
-  subscriptionStatusDetail: {
-    color: "#aaa",
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 3,
   },
   webviewErrorOverlay: {
     ...StyleSheet.absoluteFillObject,

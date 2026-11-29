@@ -11,8 +11,6 @@ import {
   UserRound,
   Star,
   LogOut,
-  Clock,
-  AlertTriangle,
   Menu,
   Activity,
   RefreshCw,
@@ -42,6 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/financial", label: "Financeiro", icon: CreditCard },
   { href: "/subscription", label: "Assinatura", icon: BadgeDollarSign },
   { href: "/settings", label: "Configurações", icon: SettingsIcon },
+  { href: "https://www.instagram.com/mc_softwares/", label: "Suporte", icon: Instagram, external: true },
 ];
 
 const ADMIN_NAV_ITEM: NavItem = {
@@ -125,130 +124,15 @@ function UserFooter({
   ownerName,
   barbershopName,
   initials,
-  showTrialBanner,
-  trialDaysLeft,
-  trialColor,
-  trialBg,
-  hasActiveSubscription,
-  hasEverPaid,
-  subscriptionDaysLeft,
-  subscriptionDueDate,
   onLogout,
 }: {
   ownerName: string;
   barbershopName: string;
   initials: string;
-  showTrialBanner: boolean;
-  trialDaysLeft: number | null;
-  trialColor: string;
-  trialBg: string;
-  hasActiveSubscription: boolean;
-  hasEverPaid: boolean;
-  subscriptionDaysLeft: number | null;
-  subscriptionDueDate: string | null;
   onLogout: () => void;
 }) {
-  // urgent = vence em ≤3 dias; unknown = assinatura ativa mas sem data no sistema
-  const subUrgent = subscriptionDaysLeft !== null && subscriptionDaysLeft <= 3;
-  const subColor = subUrgent ? "hsl(0 70% 55%)" : "hsl(142 70% 45%)";
-  const subBg   = subUrgent ? "hsl(0 60% 10%)"  : "hsl(142 60% 10%)";
-
   return (
     <div className="border-t" style={{ borderColor: "hsl(var(--sidebar-border))" }}>
-      {/* Bloco de assinatura: mostra sempre que há assinatura ativa */}
-      {hasActiveSubscription && (
-        <div
-          className="mx-3 mt-3 px-3 py-2 rounded-lg space-y-0.5"
-          style={{ backgroundColor: subBg, border: `1px solid ${subColor}30` }}
-        >
-          <div className="flex items-center gap-2">
-            <CreditCard className="h-3.5 w-3.5 flex-shrink-0" style={{ color: subColor }} />
-            <span className="text-xs font-semibold" style={{ color: subColor }}>
-              {subscriptionDaysLeft === null
-                ? "Assinatura ativa"
-                : subscriptionDaysLeft === 0
-                  ? "Mensalidade vence hoje!"
-                  : subscriptionDaysLeft === 1
-                    ? "Vence amanhã!"
-                    : `${subscriptionDaysLeft} dias até o vencimento`}
-            </span>
-          </div>
-          {subscriptionDueDate && (
-            <p className="text-[11px] pl-5" style={{ color: `${subColor}CC` }}>
-              Próximo pagamento:{" "}
-              {new Date(subscriptionDueDate).toLocaleDateString("pt-BR", {
-                day: "2-digit", month: "2-digit", year: "numeric",
-              })}
-            </p>
-          )}
-        </div>
-      )}
-      {hasEverPaid && !hasActiveSubscription && (
-        <div
-          className="mx-3 mt-3 px-3 py-2 rounded-lg flex items-center gap-2"
-          style={{ backgroundColor: "hsl(0 60% 10%)", border: "1px solid hsl(0 70% 55% / 0.3)" }}
-        >
-          <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" style={{ color: "hsl(0 70% 55%)" }} />
-          <span className="text-xs font-medium" style={{ color: "hsl(0 70% 55%)" }}>
-            Assinatura encerrada
-          </span>
-          <Link
-            href="/subscribe"
-            className="ml-auto text-xs font-semibold underline"
-            style={{ color: "hsl(0 70% 55%)" }}
-          >
-            Renovar
-          </Link>
-        </div>
-      )}
-      {showTrialBanner && !hasEverPaid && (
-        <div
-          className="mx-3 mt-3 px-3 py-2 rounded-lg flex items-center gap-2"
-          style={{ backgroundColor: trialBg, border: `1px solid ${trialColor}30` }}
-        >
-          {trialDaysLeft === 0 ? (
-            <AlertTriangle className="h-3.5 w-3.5 flex-shrink-0" style={{ color: trialColor }} />
-          ) : (
-            <Clock className="h-3.5 w-3.5 flex-shrink-0" style={{ color: trialColor }} />
-          )}
-          <span className="text-xs font-medium" style={{ color: trialColor }}>
-            {trialDaysLeft === 0
-              ? "Teste expirado"
-              : `${trialDaysLeft} ${trialDaysLeft === 1 ? "dia" : "dias"} de teste`}
-          </span>
-          {trialDaysLeft !== null && trialDaysLeft <= 3 && (
-            <Link
-              href="/subscribe"
-              className="ml-auto text-xs font-semibold underline"
-              style={{ color: trialColor }}
-            >
-              Assinar
-            </Link>
-          )}
-        </div>
-      )}
-
-      {/* Suporte — Contato com o criador */}
-      <div className="mx-3 mb-2 px-3 py-2.5 rounded-lg" style={{ backgroundColor: "hsl(var(--sidebar-accent))", border: "1px solid hsl(var(--sidebar-border))" }}>
-        <p className="text-[10px] font-medium uppercase tracking-wider mb-2 text-center" style={{ color: "hsl(var(--sidebar-foreground) / 0.5)" }}>Suporte AgendaPlay</p>
-        <div className="grid grid-cols-1 gap-1">
-          <a href="https://www.instagram.com/mc_softwares/" target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1 text-[10px] py-1.5 rounded hover:opacity-80 transition-opacity" style={{ color: "hsl(var(--sidebar-foreground) / 0.8)" }}>
-            <Instagram className="h-3.5 w-3.5" /> Instagram
-          </a>
-        </div>
-      </div>
-
-      {/* MC Softwares — Desenvolvedor */}
-      <div className="mx-3 mb-2 px-2 py-2 rounded-lg text-center" style={{ border: "1px solid hsl(var(--sidebar-border) / 0.5)" }}>
-        <p className="text-[9px] uppercase tracking-widest mb-1" style={{ color: "hsl(var(--sidebar-foreground) / 0.35)" }}>Desenvolvido por</p>
-        <img
-          src="/mc-softwares-logo.png"
-          alt="MC Software"
-          className="mx-auto"
-          style={{ width: 140, height: "auto", objectFit: "contain" }}
-        />
-      </div>
-
       <div className="p-4 flex items-center gap-3">
         <div
           className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0"
@@ -378,40 +262,10 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
     setLocation("/login");
   };
 
-  const trialDaysLeft = user?.trialDaysLeft ?? null;
-  const hasSubscription = user?.hasActiveSubscription ?? false;
-  const showTrialBanner = !hasSubscription && trialDaysLeft !== null;
-  const trialColor =
-    trialDaysLeft === null
-      ? ""
-      : trialDaysLeft > 3
-        ? "hsl(142 70% 45%)"
-        : trialDaysLeft > 0
-          ? "hsl(38 90% 50%)"
-          : "hsl(0 70% 55%)";
-  const trialBg =
-    trialDaysLeft === null
-      ? ""
-      : trialDaysLeft > 3
-        ? "hsl(142 60% 10%)"
-        : trialDaysLeft > 0
-          ? "hsl(38 60% 10%)"
-          : "hsl(0 60% 10%)";
-  const subscriptionDaysLeft = user?.subscriptionDaysLeft ?? null;
-  const subscriptionDueDate = user?.subscriptionDueDate ?? null;
-
   const footerProps = {
     ownerName,
     barbershopName,
     initials,
-    showTrialBanner,
-    trialDaysLeft,
-    trialColor,
-    trialBg,
-    hasActiveSubscription: hasSubscription,
-    hasEverPaid: user?.hasEverPaid ?? false,
-    subscriptionDaysLeft,
-    subscriptionDueDate,
     onLogout: handleLogout,
   };
 

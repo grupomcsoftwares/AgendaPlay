@@ -176,6 +176,16 @@ export default function LoginScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        <View style={[styles.developerBrand, isTV && styles.tvDeveloperBrand]}>
+          <Text style={styles.developerCaption}>DESENVOLVIDO POR</Text>
+          <Image
+            source={require("../assets/images/mc-softwares-logo.png")}
+            style={[styles.developerLogo, isTV && styles.tvDeveloperLogo]}
+            resizeMode="contain"
+            accessibilityLabel="Desenvolvido por MC Softwares"
+          />
+        </View>
       </ScrollView>
       <UpdateDialog
         visible={hasUpdate}
@@ -274,4 +284,9 @@ const styles = StyleSheet.create({
   registerText: { color: "#777", fontSize: 13 },
   tvRegisterText: { fontSize: 11 },
   registerLink: { color: "#c9a84c", fontWeight: "600" },
+  developerBrand: { alignItems: "center", marginTop: 20, gap: 4 },
+  tvDeveloperBrand: { marginTop: 10 },
+  developerCaption: { color: "#666", fontSize: 9, letterSpacing: 1.5 },
+  developerLogo: { width: 170, height: 58 },
+  tvDeveloperLogo: { width: 120, height: 42 },
 });
