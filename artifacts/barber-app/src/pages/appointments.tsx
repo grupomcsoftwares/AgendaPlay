@@ -1059,7 +1059,7 @@ export default function Appointments() {
                   </label>
                 </div>
               )}
-              <DialogFooter className="sticky bottom-0 z-10 mt-2 border-t border-border bg-background/95 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+              <DialogFooter className="mt-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                 <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
                 <Button
                   onClick={handleCreate}
