@@ -748,13 +748,16 @@ export default function Appointments() {
                 <Plus className="h-4 w-4" /> Novo Agendamento
               </Button>
             </DialogTrigger>
-            <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:w-full sm:p-6">
-              <DialogHeader>
+            <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] flex-col gap-0 overflow-hidden overscroll-contain p-0 sm:w-full">
+              <DialogHeader className="shrink-0 px-4 pt-4 pr-12 sm:px-6 sm:pt-6">
                 <DialogTitle>
                   Agendar Horário · {format(formDate, "dd/MM/yyyy", { locale: ptBR })}
                 </DialogTitle>
               </DialogHeader>
-              <div className="space-y-4 py-4 min-w-0">
+              <div
+                className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6"
+                data-testid="new-appointment-scroll-content"
+              >
                 <div className="space-y-2 min-w-0">
                   <Label>Data</Label>
                   <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1 min-w-0">
@@ -1034,32 +1037,35 @@ export default function Appointments() {
                     </div>
                   )}
                 </div>
-              </div>
-              {/* Monthly limit warning — shown when the selected subscriber has used all cuts */}
-              {selectedClientAtLimit && (
-                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 space-y-2">
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
-                    <p className="text-sm text-amber-600 dark:text-amber-400">
-                      <span className="font-semibold">{selectedClientAtLimit.clientName}</span> já usou{" "}
-                      {selectedClientAtLimit.cutsUsedThisMonth} de{" "}
-                      {selectedClientAtLimit.maxAppointmentsPerMonth} corte(s) do mês no plano{" "}
-                      <span className="font-semibold">{selectedClientAtLimit.planName ?? "Assinatura"}</span>.
-                    </p>
+                {/* Monthly limit warning — shown when the selected subscriber has used all cuts */}
+                {selectedClientAtLimit && (
+                  <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />
+                      <p className="text-sm text-amber-600 dark:text-amber-400">
+                        <span className="font-semibold">{selectedClientAtLimit.clientName}</span> já usou{" "}
+                        {selectedClientAtLimit.cutsUsedThisMonth} de{" "}
+                        {selectedClientAtLimit.maxAppointmentsPerMonth} corte(s) do mês no plano{" "}
+                        <span className="font-semibold">{selectedClientAtLimit.planName ?? "Assinatura"}</span>.
+                      </p>
+                    </div>
+                    <label className="flex items-center gap-2 cursor-pointer text-sm text-amber-700 dark:text-amber-300">
+                      <input
+                        type="checkbox"
+                        checked={limitOverrideConfirmed}
+                        onChange={e => setLimitOverrideConfirmed(e.target.checked)}
+                        className="accent-amber-500 w-4 h-4"
+                        data-testid="checkbox-limit-override"
+                      />
+                      Entendido — agendar mesmo assim
+                    </label>
                   </div>
-                  <label className="flex items-center gap-2 cursor-pointer text-sm text-amber-700 dark:text-amber-300">
-                    <input
-                      type="checkbox"
-                      checked={limitOverrideConfirmed}
-                      onChange={e => setLimitOverrideConfirmed(e.target.checked)}
-                      className="accent-amber-500 w-4 h-4"
-                      data-testid="checkbox-limit-override"
-                    />
-                    Entendido — agendar mesmo assim
-                  </label>
-                </div>
-              )}
-              <DialogFooter className="mt-2 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                )}
+              </div>
+              <DialogFooter
+                className="shrink-0 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
+                data-testid="new-appointment-actions"
+              >
                 <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
                 <Button
                   onClick={handleCreate}
