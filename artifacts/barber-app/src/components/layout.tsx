@@ -158,23 +158,13 @@ function UserFooter({
           </span>
         </div>
         <button
+          type="button"
           onClick={onLogout}
-          title="Sair"
-          className="flex-shrink-0 rounded-md p-1.5 transition-colors"
-          style={{ color: "hsl(var(--sidebar-foreground) / 0.45)" }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLElement).style.backgroundColor =
-              "hsl(var(--sidebar-accent))";
-            (e.currentTarget as HTMLElement).style.color =
-              "hsl(var(--sidebar-foreground))";
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLElement).style.backgroundColor = "";
-            (e.currentTarget as HTMLElement).style.color =
-              "hsl(var(--sidebar-foreground) / 0.45)";
-          }}
+          title="Sair da conta"
+          aria-label="Sair da conta"
+          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-red-500/25 bg-red-500/10 text-red-300 transition-all duration-200 hover:border-red-400/50 hover:bg-red-500/15 hover:text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 active:scale-95"
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-[18px] w-[18px]" />
         </button>
       </div>
     </div>

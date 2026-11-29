@@ -424,9 +424,14 @@ export default function DashboardScreen() {
                   style={({ pressed }) => [styles.logoutMenuItem, pressed && styles.logoutMenuItemPressed]}
                   onPress={() => void handleLogout()}
                   testID="mobile-dashboard-logout"
+                  accessibilityRole="button"
+                  accessibilityLabel="Sair da conta"
                 >
-                  <Feather name="log-out" size={17} color="#ef4444" />
+                  <View style={styles.logoutIconWrap}>
+                    <Feather name="log-out" size={17} color="#ff9c9f" />
+                  </View>
                   <Text style={styles.logoutMenuLabel}>Sair da conta</Text>
+                  <Feather name="chevron-right" size={16} color="#a26d73" />
                 </Pressable>
               )}
 
@@ -680,23 +685,32 @@ const styles = StyleSheet.create({
   logoutMenuItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginTop: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 10,
-    borderRadius: 8,
+    gap: 11,
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 11,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#3a1d1d",
-    backgroundColor: "#160d0d",
+    borderColor: "#563039",
+    backgroundColor: "#211316",
   },
   logoutMenuItemPressed: {
-    backgroundColor: "#271111",
-    borderColor: "#ef4444",
+    backgroundColor: "#32191e",
+    borderColor: "#a44751",
+  },
+  logoutIconWrap: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 9,
+    backgroundColor: "#3a1b21",
   },
   logoutMenuLabel: {
-    color: "#ef4444",
-    fontSize: 13,
-    fontWeight: "600",
+    color: "#f2c3c6",
+    fontSize: 14,
+    fontWeight: "700",
+    flex: 1,
   },
   content: {
     flex: 1,
