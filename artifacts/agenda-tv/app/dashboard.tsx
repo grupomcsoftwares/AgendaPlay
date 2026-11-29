@@ -37,6 +37,7 @@ const MENU_ITEMS = [
   { id: "appointments", label: "Agendamentos",   icon: "list" as const,        url: `${PROD_BASE}/appointments` },
   { id: "queue",        label: "Fila ao vivo",  icon: "activity" as const,    url: `${PROD_BASE}/queue` },
   { id: "clients",      label: "Clientes",        icon: "user" as const,        url: `${PROD_BASE}/clients` },
+  { id: "loyalty",      label: "Pontos",          icon: "star" as const,        url: `${PROD_BASE}/loyalty` },
   { id: "services",     label: "Servi\u00e7os",        icon: "scissors" as const,    url: `${PROD_BASE}/services` },
   { id: "barbers",      label: "Barbeiros",       icon: "users" as const,       url: `${PROD_BASE}/barbers` },
   { id: "finance",      label: "Financeiro",      icon: "credit-card" as const, url: `${PROD_BASE}/financial` },
