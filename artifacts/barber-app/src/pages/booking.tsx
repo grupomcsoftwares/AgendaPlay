@@ -1555,7 +1555,13 @@ export default function Booking({ shopId: shopIdProp, slug: slugProp }: { shopId
           query.set("action", action);
           setLocation(`/agendamento/${encodeURIComponent(token)}?${query.toString()}`);
         }}
-        onNewBooking={() => setLocation(`/booking?${shopId ? `shopId=${encodeURIComponent(shopId)}&` : ""}novo=1`)}
+        onNewBooking={() => {
+          if (slugProp) {
+            setLocation(`/b/${encodeURIComponent(slugProp)}?novo=1`);
+            return;
+          }
+          setLocation(`/booking?${shopId ? `shopId=${encodeURIComponent(shopId)}&` : ""}novo=1`);
+        }}
       />
     );
   }
