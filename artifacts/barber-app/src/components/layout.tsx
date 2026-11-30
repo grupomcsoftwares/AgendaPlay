@@ -256,7 +256,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   if (isAppEmbedded) {
     return (
       <div className="relative flex flex-col h-screen w-full bg-background text-foreground">
-        <div className="fixed right-3 top-3 z-[60]">
+        <div className="fixed right-16 top-3 z-[60]">
           <NotificationBell />
         </div>
         <main className="flex-1 flex flex-col overflow-hidden">{children}</main>
