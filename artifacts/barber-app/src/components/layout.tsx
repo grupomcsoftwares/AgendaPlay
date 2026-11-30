@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Scissors,
+  ChevronRight,
   CreditCard,
   BadgeDollarSign,
   Settings as SettingsIcon,
@@ -49,9 +50,21 @@ const ADMIN_NAV_ITEM: NavItem = {
   icon: ShieldCheck,
 };
 
-function NavLinks({ location, onNavigate }: { location: string; onNavigate?: () => void }) {
+function NavLinks({
+  location,
+  onNavigate,
+  mobileAppStyle = false,
+  onLogout,
+}: {
+  location: string;
+  onNavigate?: () => void;
+  mobileAppStyle?: boolean;
+  onLogout?: () => void;
+}) {
   const { user } = useAuth();
-  const itemClass = "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors w-full";
+  const itemClass = mobileAppStyle
+    ? "flex min-h-[46px] w-full items-center gap-2.5 rounded-lg border-2 border-transparent px-2.5 py-2.5 text-[13px] transition-colors"
+    : "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm transition-colors w-full";
   const navItems = user?.isSystemAdmin
     ? [...NAV_ITEMS, ADMIN_NAV_ITEM]
     : NAV_ITEMS;
@@ -68,19 +81,34 @@ function NavLinks({ location, onNavigate }: { location: string; onNavigate?: () 
   };
 
   return (
-    <nav className="flex-1 overflow-y-auto py-3 px-3 space-y-0.5">
+    <nav
+      className={
+        mobileAppStyle
+          ? "flex-1 overflow-y-auto space-y-0.5 px-2 pt-2"
+          : "flex-1 overflow-y-auto py-3 px-3 space-y-0.5"
+      }
+    >
       {navItems.map((item) => {
         const href = item.href;
         const isActive = !item.external && (
           location === item.href ||
           (item.href !== "/" && location.startsWith(item.href))
         );
-        const activeStyle = {
-          backgroundColor: "hsl(var(--sidebar-primary))",
-          color: "hsl(var(--sidebar-primary-foreground))",
-          fontWeight: 500 as const,
+        const activeStyle = mobileAppStyle
+          ? {
+              backgroundColor: "#c9a84c",
+              borderColor: "transparent",
+              color: "#0f0f0f",
+              fontWeight: 700,
+            }
+          : {
+              backgroundColor: "hsl(var(--sidebar-primary))",
+              color: "hsl(var(--sidebar-primary-foreground))",
+              fontWeight: 500 as const,
+            };
+        const inactiveStyle = {
+          color: mobileAppStyle ? "#aaa" : "hsl(var(--sidebar-foreground) / 0.65)",
         };
-        const inactiveStyle = { color: "hsl(var(--sidebar-foreground) / 0.65)" };
 
         if (item.external) {
           return (
@@ -92,11 +120,11 @@ function NavLinks({ location, onNavigate }: { location: string; onNavigate?: () 
               className={itemClass}
               style={inactiveStyle}
               onClick={onNavigate}
-              onMouseEnter={hoverOn}
-              onMouseLeave={(e) => hoverOff(e, false)}
+              onMouseEnter={mobileAppStyle ? undefined : hoverOn}
+              onMouseLeave={mobileAppStyle ? undefined : (e) => hoverOff(e, false)}
             >
-              <item.icon className="h-4 w-4 flex-shrink-0" />
-              <span>{item.label}</span>
+              <item.icon className={mobileAppStyle ? "h-[18px] w-[18px] flex-shrink-0" : "h-4 w-4 flex-shrink-0"} />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
             </a>
           );
         }
@@ -108,14 +136,35 @@ function NavLinks({ location, onNavigate }: { location: string; onNavigate?: () 
             onClick={onNavigate}
             className={itemClass}
             style={isActive ? activeStyle : inactiveStyle}
-            onMouseEnter={(e) => { if (!isActive) hoverOn(e); }}
-            onMouseLeave={(e) => { if (!isActive) hoverOff(e, false); }}
+            onMouseEnter={mobileAppStyle ? undefined : (e) => { if (!isActive) hoverOn(e); }}
+            onMouseLeave={mobileAppStyle ? undefined : (e) => { if (!isActive) hoverOff(e, false); }}
           >
-            <item.icon className="h-4 w-4 flex-shrink-0" />
-            <span>{item.label}</span>
+            <item.icon className={mobileAppStyle ? "h-[18px] w-[18px] flex-shrink-0" : "h-4 w-4 flex-shrink-0"} />
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+            {mobileAppStyle && isActive && (
+              <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#0f0f0f]/50" />
+            )}
           </Link>
         );
       })}
+
+      {mobileAppStyle && onLogout && (
+        <button
+          type="button"
+          onClick={() => void onLogout()}
+          title="Sair da conta"
+          aria-label="Sair da conta"
+          data-testid="mobile-web-dashboard-logout"
+          className="mt-3 flex w-full items-center gap-[11px] rounded-xl border px-[11px] py-2.5 text-left transition-colors active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50"
+          style={{ borderColor: "#563039", backgroundColor: "#211316" }}
+        >
+          <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-[9px] bg-[#3a1b21]">
+            <LogOut className="h-[17px] w-[17px] text-[#ff9c9f]" />
+          </span>
+          <span className="flex-1 text-sm font-bold text-[#f2c3c6]">Sair da conta</span>
+          <ChevronRight className="h-4 w-4 flex-shrink-0 text-[#a26d73]" />
+        </button>
+      )}
     </nav>
   );
 }
@@ -333,24 +382,30 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent
           side="left"
-          className="p-0 flex flex-col w-64"
+          className="flex w-[210px] max-w-[85vw] flex-col p-0"
+          overlayClassName="bg-black/50"
+          closeButtonClassName="right-3 top-3 flex h-8 w-8 items-center justify-center rounded-lg bg-[#1a1a1a] p-0 text-[#aaa] opacity-100 hover:bg-[#252525] hover:text-white"
           style={{
-            backgroundColor: "hsl(var(--sidebar))",
-            borderRight: "1px solid hsl(var(--sidebar-border))",
+            backgroundColor: "#0f0f0f",
+            borderRight: "1px solid #1a1a1a",
           }}
         >
-          <SheetHeader className="h-14 flex flex-row items-center justify-between px-5 border-b flex-shrink-0" style={{ borderColor: "hsl(var(--sidebar-border))" }}>
+          <SheetHeader className="h-[52px] flex flex-row items-center justify-between space-y-0 px-[14px] border-b flex-shrink-0" style={{ borderColor: "#1a1a1a" }}>
             <SheetTitle
-              className="flex items-center gap-2 font-semibold text-base tracking-tight"
-              style={{ color: "hsl(var(--sidebar-foreground))" }}
+              className="flex min-w-0 items-center gap-2 font-bold text-[15px] tracking-tight"
+              style={{ color: "#f5f5f5" }}
             >
-              <Scissors className="h-5 w-5" style={{ color: "hsl(var(--sidebar-primary))" }} />
-              {barbershopName}
+              <Scissors className="h-5 w-5 flex-shrink-0" style={{ color: "#c9a84c" }} />
+              <span className="truncate">{barbershopName}</span>
             </SheetTitle>
           </SheetHeader>
 
-          <NavLinks location={location} onNavigate={() => setDrawerOpen(false)} />
-          <UserFooter {...footerProps} />
+          <NavLinks
+            location={location}
+            onNavigate={() => setDrawerOpen(false)}
+            mobileAppStyle
+            onLogout={handleLogout}
+          />
         </SheetContent>
       </Sheet>
 
