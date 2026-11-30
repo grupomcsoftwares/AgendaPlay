@@ -163,6 +163,7 @@ export default function CancelBooking() {
   const [reschedDate, setReschedDate] = useState<string>(""); // YYYY-MM-DD
   const [reschedTime, setReschedTime] = useState<string>(""); // HH:MM
   const [checkingRelatedAppointments, setCheckingRelatedAppointments] = useState(false);
+  const [relatedAppointmentCount, setRelatedAppointmentCount] = useState<number | null>(null);
   const checkedRelatedAppointmentsFor = useRef<string | null>(null);
   const handledChooserActionFor = useRef<string | null>(null);
 
@@ -337,7 +338,8 @@ export default function CancelBooking() {
           const tokens = appointments
             .map((recoveredAppointment) => recoveredAppointment.cancelToken)
             .filter((recoveredToken): recoveredToken is string => Boolean(recoveredToken));
-          if (tokens.length === 0) {
+          setRelatedAppointmentCount(tokens.length);
+          if (tokens.length <= 1) {
             setErrorMsg("Não encontramos outros agendamentos ativos.");
             return;
           }
@@ -376,6 +378,7 @@ export default function CancelBooking() {
           const recoveredTokens = recovered
             .map((item) => item.cancelToken)
             .filter((value): value is string => Boolean(value));
+          setRelatedAppointmentCount(recoveredTokens.length);
           if (recoveredTokens.length > 1) {
             saveRecoveredAppointmentTokens(tokensStorageKey, legacyStorageKey, recoveredTokens);
             setLocation(`/booking?shopId=${encodeURIComponent(shopId)}`);
@@ -998,7 +1001,11 @@ export default function CancelBooking() {
           </div>
         )}
 
-        {!cancelled && !locked && shopId && loyaltyPhone.length >= 10 && (
+        {!cancelled &&
+          !locked &&
+          shopId &&
+          loyaltyPhone.length >= 10 &&
+          (openedFromChooser || (relatedAppointmentCount ?? 0) > 1) && (
           <button
             type="button"
             onClick={handleRecoverOtherAppointments}
