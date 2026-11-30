@@ -169,93 +169,73 @@ function NavLinks({
   );
 }
 
-function UserFooter({
-  ownerName,
+function SidebarContent({
   barbershopName,
-  initials,
+  appStyle = false,
   onLogout,
 }: {
-  ownerName: string;
   barbershopName: string;
-  initials: string;
-  onLogout: () => void;
+  appStyle?: boolean;
+  onLogout?: () => void;
 }) {
-  return (
-    <div className="border-t" style={{ borderColor: "hsl(var(--sidebar-border))" }}>
-      <div className="p-4 flex items-center gap-3">
-        <div
-          className="h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold flex-shrink-0"
-          style={{
-            backgroundColor: "hsl(var(--sidebar-primary) / 0.2)",
-            color: "hsl(var(--sidebar-primary))",
-          }}
-        >
-          {initials}
-        </div>
-        <div className="flex flex-col min-w-0 flex-1">
-          <span
-            className="text-sm font-medium truncate"
-            style={{ color: "hsl(var(--sidebar-foreground))" }}
-          >
-            {ownerName}
-          </span>
-          <span
-            className="text-xs truncate"
-            style={{ color: "hsl(var(--sidebar-foreground) / 0.45)" }}
-          >
-            {barbershopName}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onLogout}
-          title="Sair da conta"
-          aria-label="Sair da conta"
-          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-red-500/25 bg-red-500/10 text-red-300 transition-all duration-200 hover:border-red-400/50 hover:bg-red-500/15 hover:text-red-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400/50 active:scale-95"
-        >
-          <LogOut className="h-[18px] w-[18px]" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function SidebarContent({ barbershopName }: { barbershopName: string }) {
   const [location] = useLocation();
   return (
     <>
       <div
-        className="h-14 flex items-center justify-between px-5 border-b flex-shrink-0"
-        style={{ borderColor: "hsl(var(--sidebar-border))" }}
+        className={`flex items-center justify-between border-b flex-shrink-0 ${
+          appStyle ? "h-[52px] gap-2 px-[14px]" : "h-14 px-5"
+        }`}
+        style={{
+          borderColor: appStyle ? "#1a1a1a" : "hsl(var(--sidebar-border))",
+          ...(appStyle ? { backgroundColor: "#0f0f0f" } : {}),
+        }}
       >
-        <div className="flex items-center gap-2">
-          <Scissors className="h-5 w-5" style={{ color: "hsl(var(--sidebar-primary))" }} />
+        <div className="flex min-w-0 items-center gap-2">
+          <Scissors
+            className="h-5 w-5 flex-shrink-0"
+            style={{ color: appStyle ? "#c9a84c" : "hsl(var(--sidebar-primary))" }}
+          />
           <span
-            className="font-semibold text-base tracking-tight"
-            style={{ color: "hsl(var(--sidebar-foreground))" }}
+            className={`truncate tracking-tight ${
+              appStyle ? "text-[15px] font-bold" : "text-base font-semibold"
+            }`}
+            style={{ color: appStyle ? "#f5f5f5" : "hsl(var(--sidebar-foreground))" }}
           >
             {barbershopName}
           </span>
         </div>
-        <button
-          onClick={() => window.location.reload()}
-          title="Atualizar página"
-          className="rounded-md p-1.5 transition-colors"
-          style={{ color: "hsl(var(--sidebar-foreground) / 0.45)" }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLElement).style.backgroundColor = "hsl(var(--sidebar-accent))";
-            (e.currentTarget as HTMLElement).style.color = "hsl(var(--sidebar-foreground))";
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLElement).style.backgroundColor = "";
-            (e.currentTarget as HTMLElement).style.color = "hsl(var(--sidebar-foreground) / 0.45)";
-          }}
-        >
-          <RefreshCw className="h-4 w-4" />
-        </button>
-        <NotificationBell />
+        <div className="flex flex-shrink-0 items-center gap-1">
+          <button
+            onClick={() => window.location.reload()}
+            title="Atualizar página"
+            aria-label="Atualizar página"
+            className="rounded-md p-1.5 transition-colors"
+            style={{ color: appStyle ? "#777" : "hsl(var(--sidebar-foreground) / 0.45)" }}
+            onMouseEnter={(e) => {
+              (e.currentTarget as HTMLElement).style.backgroundColor = appStyle
+                ? "#1a1a1a"
+                : "hsl(var(--sidebar-accent))";
+              (e.currentTarget as HTMLElement).style.color = appStyle
+                ? "#f5f5f5"
+                : "hsl(var(--sidebar-foreground))";
+            }}
+            onMouseLeave={(e) => {
+              (e.currentTarget as HTMLElement).style.backgroundColor = "";
+              (e.currentTarget as HTMLElement).style.color = appStyle
+                ? "#777"
+                : "hsl(var(--sidebar-foreground) / 0.45)";
+            }}
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+          <NotificationBell />
+        </div>
       </div>
-      <NavLinks location={location} />
+      <NavLinks
+        location={location}
+        mobileAppStyle={appStyle}
+        onLogout={onLogout}
+      />
     </>
   );
 }
@@ -287,25 +267,12 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   const { data: settings } = useGetSettings(undefined, { query: { queryKey: ["settings"] } });
   const { user, logout } = useAuth();
 
-  const ownerName = user?.ownerName || settings?.ownerName || "Barbeiro";
   const barbershopName = user?.barbershopName || settings?.barbershopName || "Barbearia";
-  const initials = ownerName
-    .split(" ")
-    .slice(0, 2)
-    .map((n: string) => n.charAt(0).toUpperCase())
-    .join("");
 
   const handleLogout = async () => {
     setDrawerOpen(false);
     await logout();
     setLocation("/login");
-  };
-
-  const footerProps = {
-    ownerName,
-    barbershopName,
-    initials,
-    onLogout: handleLogout,
   };
 
   // The subscription checkout is intentionally a focused mobile screen.
@@ -318,14 +285,17 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex h-screen w-full bg-background text-foreground">
         <aside
-          className="w-60 flex-shrink-0 flex flex-col"
+          className="flex w-[210px] flex-shrink-0 flex-col"
           style={{
-            backgroundColor: "hsl(var(--sidebar))",
-            borderRight: "1px solid hsl(var(--sidebar-border))",
+            backgroundColor: "#0f0f0f",
+            borderRight: "1px solid #1a1a1a",
           }}
         >
-          <SidebarContent barbershopName={barbershopName} />
-          <UserFooter {...footerProps} />
+          <SidebarContent
+            barbershopName={barbershopName}
+            appStyle
+            onLogout={handleLogout}
+          />
         </aside>
         <main className="flex-1 flex flex-col overflow-hidden">{children}</main>
       </div>
