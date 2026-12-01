@@ -7,17 +7,17 @@ import { DollarSign, TrendingUp, Scissors, Calendar as CalendarIcon, UserCheck, 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Calendar } from "@/components/ui/calendar";
 import { Button } from "@/components/ui/button";
-import { format, startOfDay, startOfMonth } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { DateRange } from "react-day-picker";
 
 export default function Financial() {
-  const today = new Date();
-  const [dateStart, setDateStart] = useState<Date>(startOfMonth(today));
-  const [dateEnd, setDateEnd] = useState<Date>(startOfDay(today));
+  const today = startOfDay(new Date());
+  const [dateStart, setDateStart] = useState<Date>(today);
+  const [dateEnd, setDateEnd] = useState<Date>(today);
   const [periodOpen, setPeriodOpen] = useState(false);
-  const [pendingStart, setPendingStart] = useState<Date>(startOfMonth(today));
-  const [pendingEnd, setPendingEnd] = useState<Date>(startOfDay(today));
+  const [pendingStart, setPendingStart] = useState<Date>(today);
+  const [pendingEnd, setPendingEnd] = useState<Date>(today);
 
   const dateStartStr = format(dateStart, "yyyy-MM-dd");
   const dateEndStr = format(dateEnd, "yyyy-MM-dd");
@@ -53,21 +53,6 @@ export default function Financial() {
     setPeriodOpen(false);
   };
 
-  const handleQuickPeriod = (days: number) => {
-    const end = startOfDay(new Date());
-    const start = startOfDay(new Date());
-    start.setDate(start.getDate() - days);
-    setDateStart(start);
-    setDateEnd(end);
-  };
-
-  const isQuickPeriodActive = (days: number) => {
-    const end = startOfDay(new Date());
-    const start = startOfDay(new Date());
-    start.setDate(start.getDate() - days);
-    return dateStartStr === format(start, "yyyy-MM-dd") && dateEndStr === format(end, "yyyy-MM-dd");
-  };
-
   const handleRangeSelect = (range: DateRange | undefined) => {
     if (!range?.from) return;
     setPendingStart(range.from);
@@ -84,17 +69,9 @@ export default function Financial() {
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <div className="flex items-center rounded-lg border border-border/80 bg-card/60 p-1">
             <Button
-              variant={isQuickPeriodActive(0) ? "default" : "ghost"}
+              variant="ghost"
               size="sm"
-              className={isQuickPeriodActive(0) ? "shadow-sm" : "text-muted-foreground"}
-              onClick={() => handleQuickPeriod(0)}
-            >
-              Hoje
-            </Button>
-            <Button
-              variant={isQuickPeriodActive(0) ? "ghost" : "default"}
-              size="sm"
-              className={isQuickPeriodActive(0) ? "text-muted-foreground" : "shadow-sm"}
+              className="text-muted-foreground"
               onClick={handleOpenPeriod}
             >
               <CalendarIcon className="mr-1.5 h-4 w-4" />
