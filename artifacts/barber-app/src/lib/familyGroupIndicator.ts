@@ -1,11 +1,16 @@
 export interface FamilyAppointmentRecord {
   bookedForAnotherPerson?: boolean;
   notes?: string | null;
+  clientPhone?: string | null;
 }
 
 export function extractResponsiblePhone(notes: string | null | undefined): string {
   const match = notes?.match(/Tel:\s*([^.]+)/i);
   return match?.[1]?.replace(/\D/g, "") ?? "";
+}
+
+function appointmentPhone(appointment: FamilyAppointmentRecord): string {
+  return extractResponsiblePhone(appointment.notes) || appointment.clientPhone?.replace(/\D/g, "") || "";
 }
 
 export function familyGroupPhones(
@@ -14,7 +19,7 @@ export function familyGroupPhones(
   const phones = new Set<string>();
   for (const appointment of appointments) {
     if (!appointment.bookedForAnotherPerson) continue;
-    const phone = extractResponsiblePhone(appointment.notes);
+    const phone = appointmentPhone(appointment);
     if (phone) phones.add(phone);
   }
   return phones;
@@ -24,7 +29,7 @@ export function familyGroupPhone(
   appointment: FamilyAppointmentRecord,
   groupPhones: ReadonlySet<string>,
 ): string | null {
-  const phone = extractResponsiblePhone(appointment.notes);
+  const phone = appointmentPhone(appointment);
   return phone && groupPhones.has(phone) ? phone : null;
 }
 

@@ -116,19 +116,43 @@ export default function Appointments() {
       ),
     [appointments, pendingPaymentAppointments],
   );
+
+  const { data: services } = useListServices(undefined, { query: { queryKey: getListServicesQueryKey() } });
+  const { data: clients } = useListClients({}, { query: { queryKey: getListClientsQueryKey({}) } });
+  const clientPhonesById = useMemo(
+    () => new Map((clients ?? []).map((client) => [client.id, client.phone])),
+    [clients],
+  );
+  const familyAppointmentRecords = useMemo(
+    () =>
+      [...(appointments ?? []), ...(pendingPaymentAppointments ?? [])].map((appointment) => ({
+        bookedForAnotherPerson: appointment.bookedForAnotherPerson,
+        notes: appointment.notes,
+        clientPhone: appointment.clientId
+          ? clientPhonesById.get(appointment.clientId) ?? null
+          : null,
+      })),
+    [appointments, clientPhonesById, pendingPaymentAppointments],
+  );
   const relatedFamilyPhones = useMemo(
-    () => familyGroupPhones([...(appointments ?? []), ...(pendingPaymentAppointments ?? [])]),
-    [appointments, pendingPaymentAppointments],
+    () => familyGroupPhones(familyAppointmentRecords),
+    [familyAppointmentRecords],
   );
   const familyPhoneForAppointment = (appointment: Appointment) =>
-    familyGroupPhone(appointment, relatedFamilyPhones);
+    familyGroupPhone(
+      {
+        bookedForAnotherPerson: appointment.bookedForAnotherPerson,
+        notes: appointment.notes,
+        clientPhone: appointment.clientId
+          ? clientPhonesById.get(appointment.clientId) ?? null
+          : null,
+      },
+      relatedFamilyPhones,
+    );
   const familyIconForAppointment = (appointment: Appointment) => {
     const phone = familyPhoneForAppointment(appointment);
     return phone ? <FamilyGroupIcon phone={phone} /> : null;
   };
-
-  const { data: services } = useListServices(undefined, { query: { queryKey: getListServicesQueryKey() } });
-  const { data: clients } = useListClients({}, { query: { queryKey: getListClientsQueryKey({}) } });
   const {
     data: barbers,
     isLoading: barbersLoading,

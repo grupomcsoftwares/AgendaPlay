@@ -9,7 +9,7 @@ import {
 
 test("a family booking marks the primary booking with the same phone", () => {
   const appointments: FamilyAppointmentRecord[] = [
-    { bookedForAnotherPerson: false, notes: "Tel: (11) 99999-1234. " },
+    { bookedForAnotherPerson: false, clientPhone: "(11) 99999-1234" },
     { bookedForAnotherPerson: true, notes: "Tel: 11999991234. " },
   ];
   const phones = familyGroupPhones(appointments);
