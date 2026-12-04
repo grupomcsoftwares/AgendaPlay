@@ -781,7 +781,7 @@ export const RescheduleAppointmentByTokenResponse = zod.object({
  */
 export const ListAdminNotificationsResponseItem = zod.object({
   "id": zod.number().int(),
-  "type": zod.enum(['appointment_cancelled']),
+  "type": zod.enum(['appointment_cancelled', 'appointment_rescheduled']),
   "appointmentId": zod.number().int(),
   "clientName": zod.string(),
   "serviceName": zod.string(),

@@ -43,7 +43,7 @@ export function NotificationBell({ className = "" }: { className?: string }) {
   const notifications = notificationsQuery.data ?? [];
   const unreadSignature = notifications
     .filter((notification) => !notification.readAt)
-    .map((notification) => notification.id)
+    .map((notification) => `${notification.id}:${notification.createdAt}`)
     .join(",");
   const unreadCount = unreadSignature ? unreadSignature.split(",").length : 0;
 
@@ -117,7 +117,7 @@ export function NotificationBell({ className = "" }: { className?: string }) {
       >
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <div>
-            <h2 className="text-sm font-semibold">Cancelamentos</h2>
+            <h2 className="text-sm font-semibold">Notificações</h2>
             <p className="mt-0.5 text-xs text-white/55">
               Os avisos ficam aqui até serem removidos.
             </p>
@@ -138,7 +138,7 @@ export function NotificationBell({ className = "" }: { className?: string }) {
             </p>
           ) : notifications.length === 0 ? (
             <p className="px-2 py-6 text-center text-sm text-white/55">
-              Nenhum cancelamento registrado.
+              Nenhum aviso registrado.
             </p>
           ) : (
             notifications.map((notification) => (
@@ -147,18 +147,28 @@ export function NotificationBell({ className = "" }: { className?: string }) {
                 className={`rounded-xl border p-3 ${
                   notification.readAt
                     ? "border-white/10 bg-white/[0.03]"
-                    : "border-red-400/30 bg-red-500/[0.08]"
+                    : notification.type === "appointment_rescheduled"
+                      ? "border-amber-400/30 bg-amber-500/[0.08]"
+                      : "border-red-400/30 bg-red-500/[0.08]"
                 }`}
               >
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/15 text-red-300">
-                    <Bell className="h-4 w-4" aria-hidden="true" />
+                  <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
+                    notification.type === "appointment_rescheduled"
+                      ? "bg-amber-500/15 text-amber-300"
+                      : "bg-red-500/15 text-red-300"
+                  }`}>
+                    {notification.type === "appointment_rescheduled"
+                      ? <Clock3 className="h-4 w-4" aria-hidden="true" />
+                      : <Bell className="h-4 w-4" aria-hidden="true" />}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold leading-5">
-                      {notification.cancelledBy === "client"
-                        ? `${notification.clientName} cancelou o agendamento`
-                        : `A barbearia cancelou o agendamento de ${notification.clientName}`}
+                      {notification.type === "appointment_rescheduled"
+                        ? `Cliente trocou o horário: ${notification.clientName}`
+                        : notification.cancelledBy === "client"
+                          ? `${notification.clientName} cancelou o agendamento`
+                          : `A barbearia cancelou o agendamento de ${notification.clientName}`}
                     </p>
                     <p className="mt-1 flex items-start gap-1.5 text-xs leading-5 text-white/70">
                       <Scissors className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
@@ -166,7 +176,10 @@ export function NotificationBell({ className = "" }: { className?: string }) {
                     </p>
                     <p className="mt-1 flex items-start gap-1.5 text-xs leading-5 text-white/60">
                       <Clock3 className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span>Horário: {formatDateTime(notification.scheduledAt)}</span>
+                      <span>
+                        {notification.type === "appointment_rescheduled" ? "Novo horário: " : "Horário: "}
+                        {formatDateTime(notification.scheduledAt)}
+                      </span>
                     </p>
                     <p className="mt-1 text-[10px] text-white/40">
                       Aviso recebido {formatDateTime(notification.createdAt)}

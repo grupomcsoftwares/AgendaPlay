@@ -2479,7 +2479,8 @@ router.post("/appointments/by-token/:token/reschedule", async (req, res): Promis
     }
 
     const updateSet: Record<string, unknown> = { scheduledAt: newDate };
-    if (existing.scheduledAt.getTime() !== newDate.getTime()) {
+    const timeChanged = existing.scheduledAt.getTime() !== newDate.getTime();
+    if (timeChanged) {
       updateSet.customerRescheduledAt = new Date();
     }
     if (typeof req.body?.barberId === "number" && req.body.barberId !== existing.barberId) {
@@ -2495,7 +2496,35 @@ router.post("/appointments/by-token/:token/reschedule", async (req, res): Promis
       ))
       .returning();
     if (!updated) return { error: "locked" as const };
-    return { appointment: updated };
+    if (timeChanged) {
+      const rescheduledAt = new Date();
+      await tx
+        .insert(adminNotificationsTable)
+        .values({
+          userId: updated.userId,
+          type: "appointment_rescheduled",
+          appointmentId: updated.id,
+          clientName: updated.clientName,
+          serviceName: updated.serviceName,
+          scheduledAt: updated.scheduledAt,
+          cancelledBy: "client",
+          createdAt: rescheduledAt,
+          readAt: null,
+        })
+        .onConflictDoUpdate({
+          target: [adminNotificationsTable.appointmentId, adminNotificationsTable.type],
+          set: {
+            userId: updated.userId,
+            clientName: updated.clientName,
+            serviceName: updated.serviceName,
+            scheduledAt: updated.scheduledAt,
+            cancelledBy: "client",
+            createdAt: rescheduledAt,
+            readAt: null,
+          },
+        });
+    }
+    return { appointment: updated, rescheduled: timeChanged };
   });
 
   if (result.error === "notfound") {
@@ -2525,7 +2554,7 @@ router.post("/appointments/by-token/:token/reschedule", async (req, res): Promis
     }).catch(() => {});
   }
   // Notify admin via push about reschedule
-  if (result.appointment) {
+  if (result.appointment && result.rescheduled) {
     const a = result.appointment;
     const apptHH = new Date(a.scheduledAt).toLocaleTimeString("pt-BR", {
       hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo",

@@ -11,4 +11,5 @@ export type AdminNotificationType = typeof AdminNotificationType[keyof typeof Ad
 
 export const AdminNotificationType = {
   appointment_cancelled: 'appointment_cancelled',
+  appointment_rescheduled: 'appointment_rescheduled',
 } as const;

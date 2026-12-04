@@ -1310,11 +1310,6 @@ export default function Appointments() {
                     </div>
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       {getStatusBadge(apt.status)}
-                      {apt.customerRescheduledAt && (
-                        <span className="text-[10px] leading-tight text-amber-400">
-                          Cliente trocou o horário
-                        </span>
-                      )}
                     </div>
                   </div>
                   {/* Row 2: client + service */}
@@ -1453,11 +1448,6 @@ export default function Appointments() {
                       <TableCell>
                         <div className="flex flex-col items-start gap-1">
                           {getStatusBadge(apt.status)}
-                          {apt.customerRescheduledAt && (
-                            <span className="text-[11px] leading-tight text-amber-400">
-                              Cliente trocou o horário
-                            </span>
-                          )}
                         </div>
                       </TableCell>
                       <TableCell className="text-right">

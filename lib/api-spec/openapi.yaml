@@ -1868,7 +1868,7 @@ components:
           type: integer
         type:
           type: string
-          enum: [appointment_cancelled]
+          enum: [appointment_cancelled, appointment_rescheduled]
         appointmentId:
           type: integer
         clientName:
