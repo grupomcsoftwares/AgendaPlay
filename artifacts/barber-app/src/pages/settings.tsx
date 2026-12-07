@@ -3,7 +3,6 @@ import {
   useGetSettings, useUpdateSettings, useUpdateUserSlug, useDeleteUserSlug, getGetSettingsQueryKey,
   useListComboDiscounts, useCreateComboDiscount, useUpdateComboDiscount, useDeleteComboDiscount, getListComboDiscountsQueryKey,
   useListServices, getListServicesQueryKey,
-  useListLoyaltyClients, getListLoyaltyClientsQueryKey,
   useDeleteAccount,
 } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
@@ -181,8 +180,6 @@ export default function Settings() {
   const initializedRef = useRef(false);
   const skipInitialAutoSaveRef = useRef(false);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const { data: loyaltyClients } = useListLoyaltyClients({ query: { queryKey: getListLoyaltyClientsQueryKey() } });
 
   const { data: subscriberUsage, isError: subscriberUsageError } = useQuery<SubscriberMonthlyUsage[]>({
     queryKey: ["subscriptions-monthly-usage"],
@@ -1713,26 +1710,6 @@ export default function Settings() {
                 <strong>{(formData.loyaltyPointsPerReal * 50).toLocaleString("pt-BR")} pts</strong>. Com{" "}
                 <strong>{formData.loyaltyPointsPerRedemptionUnit} pts</strong> ele ganha{" "}
                 <strong>R$ 1,00</strong> de desconto.
-              </div>
-            </div>
-          )}
-
-          {/* Clients list */}
-          {loyaltyClients && loyaltyClients.length > 0 && (
-            <div className="space-y-2 pt-2 border-t border-border">
-              <p className="text-sm font-semibold">Extrato de clientes</p>
-              <div className="space-y-1 max-h-60 overflow-y-auto pr-1">
-                {loyaltyClients.map((c) => (
-                  <div
-                    key={c.clientPhone}
-                    className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"
-                  >
-                    <span className="text-muted-foreground">{c.clientName || c.clientPhone}</span>
-                    <span className="font-semibold tabular-nums">
-                      {c.points.toLocaleString("pt-BR")} pts
-                    </span>
-                  </div>
-                ))}
               </div>
             </div>
           )}
