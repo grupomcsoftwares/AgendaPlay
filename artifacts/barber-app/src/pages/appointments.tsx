@@ -49,6 +49,7 @@ import {
   extractResponsiblePhone,
   familyGroupPhone,
   familyGroupPhones,
+  isFamilyMemberAppointment,
 } from "@/lib/familyGroupIndicator";
 
 type SubscriberMonthlyUsage = {
@@ -164,6 +165,7 @@ export default function Appointments() {
       relatedFamilyPhones,
     );
   const familyIconForAppointment = (appointment: Appointment) => {
+    if (!isFamilyMemberAppointment(appointment.bookedForAnotherPerson)) return null;
     const phone = familyPhoneForAppointment(appointment);
     return phone
       ? <FamilyGroupIcon

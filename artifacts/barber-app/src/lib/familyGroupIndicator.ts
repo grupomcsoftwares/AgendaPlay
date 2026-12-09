@@ -4,6 +4,10 @@ export interface FamilyAppointmentRecord {
   clientPhone?: string | null;
 }
 
+export function isFamilyMemberAppointment(bookedForAnotherPerson?: boolean): boolean {
+  return bookedForAnotherPerson === true;
+}
+
 export function extractResponsiblePhone(notes: string | null | undefined): string {
   const match = notes?.match(/Tel:\s*([^.]+)/i);
   return match?.[1]?.replace(/\D/g, "") ?? "";
@@ -45,6 +49,6 @@ export function familyGroupColor(phone: string): string {
 export function familyGroupTooltip(bookedByName?: string | null): string {
   const name = bookedByName?.trim();
   return name
-    ? `Agendamento familiar feito por ${name}`
+    ? `Agendamento feito por ${name}`
     : "Agendamento do mesmo grupo familiar";
 }

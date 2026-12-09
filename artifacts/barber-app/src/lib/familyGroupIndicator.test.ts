@@ -5,6 +5,7 @@ import {
   familyGroupPhone,
   familyGroupPhones,
   familyGroupTooltip,
+  isFamilyMemberAppointment,
   type FamilyAppointmentRecord,
 } from "./familyGroupIndicator.ts";
 
@@ -39,10 +40,16 @@ test("regular appointments remain unmarked without a family booking", () => {
   assert.equal(familyGroupPhone(appointment, familyGroupPhones([appointment])), null);
 });
 
+test("only family-member appointments should show the family icon", () => {
+  assert.equal(isFamilyMemberAppointment(true), true);
+  assert.equal(isFamilyMemberAppointment(false), false);
+  assert.equal(isFamilyMemberAppointment(undefined), false);
+});
+
 test("family tooltip names the person who booked", () => {
   assert.equal(
     familyGroupTooltip(" José Carneiro "),
-    "Agendamento familiar feito por José Carneiro",
+    "Agendamento feito por José Carneiro",
   );
   assert.equal(
     familyGroupTooltip(null),
