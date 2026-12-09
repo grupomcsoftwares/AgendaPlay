@@ -47,7 +47,11 @@ router.get("/b/client", async (req, res): Promise<void> => {
   const [client] = await db
     .select({ name: clientsTable.name })
     .from(clientsTable)
-    .where(and(eq(clientsTable.userId, shopId), eq(clientsTable.phone, normalizedPhone)))
+    .where(and(
+      eq(clientsTable.userId, shopId),
+      sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+    ))
+    .orderBy(desc(clientsTable.createdAt), desc(clientsTable.id))
     .limit(1);
 
   const [noShow] = await db

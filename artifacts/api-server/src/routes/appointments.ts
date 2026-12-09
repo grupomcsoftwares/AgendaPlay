@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request } from "express";
-import { eq, and, gte, gt, lt, sql, inArray } from "drizzle-orm";
+import { eq, and, gte, gt, lt, sql, inArray, desc } from "drizzle-orm";
 import { requireActiveAuth } from "../middleware/accountActive.js";
 import { db, appointmentsTable, adminNotificationsTable, queueTable, servicesTable, serviceDayPricingTable, comboDiscountsTable, settingsTable, barbersTable, usersTable, loyaltyPointsTable, clientsTable, clientSubscriptionsTable, subscriptionPlansTable, clientReengagementPushSubscriptionsTable, type DaySchedule, type WeeklySchedule, type LoyaltyConfig } from "@workspace/db";
 import { isBarberAllowedForService } from "./barbers.js";
@@ -18,7 +18,10 @@ import { validateLoyaltyRedemptionSelection } from "../lib/loyaltyRedemption.js"
 import { reverseCancelledAppointmentLoyaltyInTx } from "../lib/appointmentLoyaltyCancellation.js";
 import { completeAppointmentAndAwardPointsInTx } from "../lib/appointmentCompletion.js";
 import { applyAppointmentLoyaltyOutcome } from "../lib/appointmentLoyaltyOutcome.js";
-import { normalizeAppointmentClientName } from "../lib/appointmentClientName.js";
+import {
+  normalizeAppointmentClientName,
+  resolveAppointmentClientName,
+} from "../lib/appointmentClientName.js";
 import {
   findAvailableSlotStarts,
   getFlexibleSlotDuration,
@@ -1346,7 +1349,37 @@ router.post("/appointments", async (req, res): Promise<void> => {
     for (let i = 0; i < localDate.length; i++) hash = ((hash << 5) - hash + localDate.charCodeAt(i)) | 0;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(742003, ${hash})`);
 
-    const normalizedClientName = normalizeAppointmentClientName(parsed.data.clientName);
+    let registeredClient: { id: number; name: string } | undefined;
+    if (isAdminBooking && parsed.data.clientId != null) {
+      const [selectedClient] = await tx
+        .select({ id: clientsTable.id, name: clientsTable.name })
+        .from(clientsTable)
+        .where(and(
+          eq(clientsTable.id, parsed.data.clientId),
+          eq(clientsTable.userId, shopId),
+        ))
+        .limit(1);
+      registeredClient = selectedClient;
+    }
+    if (!registeredClient && loyaltyPhone) {
+      const [phoneClient] = await tx
+        .select({ id: clientsTable.id, name: clientsTable.name })
+        .from(clientsTable)
+        .where(and(
+          eq(clientsTable.userId, shopId),
+          sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${loyaltyPhone}`,
+        ))
+        .orderBy(desc(clientsTable.createdAt), desc(clientsTable.id))
+        .limit(1);
+      registeredClient = phoneClient;
+    }
+    const bookedForAnotherPerson = parsed.data.bookedForAnotherPerson ?? false;
+    const appointmentClientName = resolveAppointmentClientName(
+      parsed.data.clientName,
+      registeredClient?.name,
+      bookedForAnotherPerson,
+    );
+    const normalizedClientName = normalizeAppointmentClientName(appointmentClientName);
     if (normalizedClientName) {
       // Serialize by shop and person name so simultaneous requests cannot create
       // two active bookings for the same person on different dates.
@@ -1496,11 +1529,13 @@ router.post("/appointments", async (req, res): Promise<void> => {
     const [created] = await tx.insert(appointmentsTable).values({
       ...appointmentInput,
       userId: shopId,
+      clientId: registeredClient?.id ?? null,
+      clientName: appointmentClientName,
       serviceId: authoritative.serviceId,
       serviceName: authoritative.serviceName,
       servicePrice: String(finalServicePrice),
       serviceDuration: bookingDuration,
-      bookedForAnotherPerson: parsed.data.bookedForAnotherPerson ?? false,
+      bookedForAnotherPerson,
       scheduledAt: scheduledAtDate,
       status: awaitingPayment ? "pending_payment" : "pending",
       cancelToken: crypto.randomUUID(),
@@ -1557,17 +1592,12 @@ router.post("/appointments", async (req, res): Promise<void> => {
     }
 
     // Auto-upsert client record for history, and link clientId to the appointment.
-    if (loyaltyPhone && parsed.data.clientName) {
-      const [existing] = await tx
-        .select({ id: clientsTable.id })
-        .from(clientsTable)
-        .where(and(eq(clientsTable.userId, shopId), eq(clientsTable.phone, loyaltyPhone)))
-        .limit(1);
-      const clientId = existing
-        ? existing.id
+    if (loyaltyPhone && appointmentClientName && (!bookedForAnotherPerson || registeredClient)) {
+      const clientId = registeredClient
+        ? registeredClient.id
         : (await tx.insert(clientsTable).values({
             userId: shopId,
-            name: parsed.data.clientName,
+            name: appointmentClientName,
             phone: loyaltyPhone,
           }).returning({ id: clientsTable.id }))[0]?.id ?? null;
 

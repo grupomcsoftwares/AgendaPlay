@@ -7,3 +7,12 @@ export function normalizeAppointmentClientName(name: string): string {
     .trim()
     .replace(/\s+/g, " ");
 }
+
+export function resolveAppointmentClientName(
+  submittedName: string,
+  registeredName: string | null | undefined,
+  bookedForAnotherPerson: boolean,
+): string {
+  if (bookedForAnotherPerson) return submittedName.trim();
+  return registeredName?.trim() || submittedName.trim();
+}

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, and, inArray, isNull } from "drizzle-orm";
+import { eq, ilike, and, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, clientsTable, appointmentsTable, queueTable, loyaltyPointsTable } from "@workspace/db";
 import {
   ListClientsQueryParams,
@@ -103,14 +103,30 @@ router.patch("/clients/:id", requireActiveAuth, async (req, res): Promise<void> 
       .where(and(eq(clientsTable.id, params.data.id), eq(clientsTable.userId, userId)))
       .returning();
 
-    // Propagate name change to all appointments and queue entries for this client
+      // Propagate the saved name to this client's appointments, including older
+      // public bookings that were not linked because their phone was formatted
+      // differently. Keep explicitly named family bookings unchanged.
     if (parsed.data.name) {
+        const normalizedPhone = existing.phone.replace(/\D/g, "");
+        const appointmentByPhone = normalizedPhone.length >= 10
+          ? and(
+              isNull(appointmentsTable.clientId),
+              or(
+                sql`regexp_replace(COALESCE(${appointmentsTable.subscriberPhone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+                sql`regexp_replace(COALESCE(substring(${appointmentsTable.notes} from 'Tel:[[:space:]]*([^.]+)'), ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+              ),
+            )
+          : undefined;
       const updatedAppts = await tx
         .update(appointmentsTable)
-        .set({ clientName: parsed.data.name })
+          .set({ clientName: parsed.data.name, clientId: params.data.id })
         .where(and(
           eq(appointmentsTable.userId, userId),
-          eq(appointmentsTable.clientId, params.data.id),
+            eq(appointmentsTable.bookedForAnotherPerson, false),
+            or(
+              eq(appointmentsTable.clientId, params.data.id),
+              ...(appointmentByPhone ? [appointmentByPhone] : []),
+            ),
         ))
         .returning({ id: appointmentsTable.id });
 
