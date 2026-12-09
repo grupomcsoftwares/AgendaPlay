@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, appointmentsTable, clientsTable } from "@workspace/db";
 import { normalizeAppointmentClientName } from "./appointmentClientName.js";
 
@@ -29,10 +29,13 @@ export async function backfillFamilyBookingClients(userId: string): Promise<void
       eq(appointmentsTable.bookedForAnotherPerson, true),
       or(
         isNull(appointmentsTable.clientId),
-        sql`(
-          COALESCE(${clientsTable.registrationSource}, 'unknown') <> 'family_booking'
-          AND lower(trim(COALESCE(${clientsTable.name}, ''))) <> lower(trim(${appointmentsTable.clientName}))
-        )`,
+        and(
+          isNotNull(clientsTable.id),
+          sql`(
+            COALESCE(${clientsTable.registrationSource}, 'unknown') <> 'family_booking'
+            AND lower(trim(COALESCE(${clientsTable.name}, ''))) <> lower(trim(${appointmentsTable.clientName}))
+          )`,
+        ),
       ),
     ));
 

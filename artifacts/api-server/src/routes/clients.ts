@@ -195,15 +195,45 @@ router.delete("/clients/:id", requireActiveAuth, async (req, res): Promise<void>
         isNull(appointmentsTable.subscriberPhone),
       ));
 
+    // If the responsible client's record is removed, let family bookings be
+    // relinked to their own profiles on the next client-list read. When a
+    // family profile itself is deleted, keep its old appointment links so the
+    // backfill does not recreate the profile the user explicitly removed.
+    if (existing.registrationSource !== "family_booking") {
+      await tx
+        .update(appointmentsTable)
+        .set({ clientId: null })
+        .where(and(
+          eq(appointmentsTable.userId, userId),
+          eq(appointmentsTable.clientId, params.data.id),
+          eq(appointmentsTable.bookedForAnotherPerson, true),
+        ));
+    }
+
     await tx.delete(clientsTable)
       .where(and(eq(clientsTable.id, params.data.id), eq(clientsTable.userId, userId)));
 
-    // Delete loyalty points so a re-registered client starts fresh.
-    await tx.delete(loyaltyPointsTable)
-      .where(and(
-        eq(loyaltyPointsTable.userId, userId),
-        eq(loyaltyPointsTable.clientPhone, existing.phone),
-      ));
+    const normalizedPhone = existing.phone.replace(/\D/g, "");
+    const [anotherClientWithPhone] = normalizedPhone
+      ? await tx
+          .select({ id: clientsTable.id })
+          .from(clientsTable)
+          .where(and(
+            eq(clientsTable.userId, userId),
+            sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+          ))
+          .limit(1)
+      : [];
+
+    // Loyalty balances are keyed by phone and shared with family members.
+    // Deleting one family profile must not erase that shared balance.
+    if (!anotherClientWithPhone) {
+      await tx.delete(loyaltyPointsTable)
+        .where(and(
+          eq(loyaltyPointsTable.userId, userId),
+          eq(loyaltyPointsTable.clientPhone, existing.phone),
+        ));
+    }
     return existing;
   });
   if (!client) {
