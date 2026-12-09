@@ -4,6 +4,7 @@ import {
   familyGroupColor,
   familyGroupPhone,
   familyGroupPhones,
+  familyGroupTooltip,
   type FamilyAppointmentRecord,
 } from "./familyGroupIndicator.ts";
 
@@ -36,4 +37,15 @@ test("different phone numbers receive different family colors", () => {
 test("regular appointments remain unmarked without a family booking", () => {
   const appointment = { bookedForAnotherPerson: false, notes: "Tel: 11999991234. " };
   assert.equal(familyGroupPhone(appointment, familyGroupPhones([appointment])), null);
+});
+
+test("family tooltip names the person who booked", () => {
+  assert.equal(
+    familyGroupTooltip(" José Carneiro "),
+    "Agendamento familiar feito por José Carneiro",
+  );
+  assert.equal(
+    familyGroupTooltip(null),
+    "Agendamento do mesmo grupo familiar",
+  );
 });

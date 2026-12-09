@@ -41,3 +41,10 @@ export function familyGroupColor(phone: string): string {
   }
   return `hsl(${(hash >>> 0) % 360} 82% 64%)`;
 }
+
+export function familyGroupTooltip(bookedByName?: string | null): string {
+  const name = bookedByName?.trim();
+  return name
+    ? `Agendamento familiar feito por ${name}`
+    : "Agendamento do mesmo grupo familiar";
+}

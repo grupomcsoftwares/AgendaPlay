@@ -123,6 +123,20 @@ export default function Appointments() {
     () => new Map((clients ?? []).map((client) => [client.id, client.phone])),
     [clients],
   );
+  const familyResponsibleNamesByPhone = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const client of clients ?? []) {
+      if (client.registrationSource !== "family_booking" || !client.registeredByName) continue;
+      const phone = client.phone.replace(/\D/g, "");
+      if (phone && !names.has(phone)) names.set(phone, client.registeredByName);
+    }
+    for (const client of clients ?? []) {
+      if (client.registrationSource === "family_booking") continue;
+      const phone = client.phone.replace(/\D/g, "");
+      if (phone && !names.has(phone)) names.set(phone, client.name);
+    }
+    return names;
+  }, [clients]);
   const familyAppointmentRecords = useMemo(
     () =>
       [...(appointments ?? []), ...(pendingPaymentAppointments ?? [])].map((appointment) => ({
@@ -151,7 +165,12 @@ export default function Appointments() {
     );
   const familyIconForAppointment = (appointment: Appointment) => {
     const phone = familyPhoneForAppointment(appointment);
-    return phone ? <FamilyGroupIcon phone={phone} /> : null;
+    return phone
+      ? <FamilyGroupIcon
+          phone={phone}
+          bookedByName={familyResponsibleNamesByPhone.get(phone)}
+        />
+      : null;
   };
   const {
     data: barbers,
