@@ -29,6 +29,7 @@ export * from './client';
 export * from './clientInput';
 export * from './clientReengagementConfig';
 export * from './clientReengagementConfigInactiveDays';
+export * from './clientRegistrationSource';
 export * from './clientSubscription';
 export * from './clientSubscriptionInput';
 export * from './clientSubscriptionStatus';

@@ -13,6 +13,11 @@ export function resolveAppointmentClientName(
   registeredName: string | null | undefined,
   bookedForAnotherPerson: boolean,
 ): string {
-  if (bookedForAnotherPerson) return submittedName.trim();
+  if (bookedForAnotherPerson) {
+    return registeredName &&
+      normalizeAppointmentClientName(registeredName) === normalizeAppointmentClientName(submittedName)
+      ? registeredName
+      : submittedName.trim();
+  }
   return registeredName?.trim() || submittedName.trim();
 }

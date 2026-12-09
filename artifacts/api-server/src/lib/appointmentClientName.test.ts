@@ -31,6 +31,13 @@ test("preserves the entered name when booking for another person", () => {
   );
 });
 
+test("uses the saved spelling for a matching family profile", () => {
+  assert.equal(
+    resolveAppointmentClientName("daniel da cruz santos daniel", "Daniel da Cruz Santos Daniel", true),
+    "Daniel da Cruz Santos Daniel",
+  );
+});
+
 test("uses the entered name when no barbershop client record exists", () => {
   assert.equal(
     resolveAppointmentClientName("vitor lima", null, false),

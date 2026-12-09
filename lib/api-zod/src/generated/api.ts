@@ -27,8 +27,10 @@ export const ListClientsResponseItem = zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "phone": zod.string(),
+  "registrationSource": zod.enum(['unknown', 'barber_panel', 'public_booking', 'family_booking']).optional(),
   "email": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "registeredByName": zod.string().nullish(),
   "createdAt": zod.string()
 })
 export const ListClientsResponse = zod.array(ListClientsResponseItem)
@@ -48,8 +50,10 @@ export const CreateClientResponse = zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "phone": zod.string(),
+  "registrationSource": zod.enum(['unknown', 'barber_panel', 'public_booking', 'family_booking']).optional(),
   "email": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "registeredByName": zod.string().nullish(),
   "createdAt": zod.string()
 })
 
@@ -65,8 +69,10 @@ export const GetClientResponse = zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "phone": zod.string(),
+  "registrationSource": zod.enum(['unknown', 'barber_panel', 'public_booking', 'family_booking']).optional(),
   "email": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "registeredByName": zod.string().nullish(),
   "createdAt": zod.string()
 })
 
@@ -89,8 +95,10 @@ export const UpdateClientResponse = zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "phone": zod.string(),
+  "registrationSource": zod.enum(['unknown', 'barber_panel', 'public_booking', 'family_booking']).optional(),
   "email": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "registeredByName": zod.string().nullish(),
   "createdAt": zod.string()
 })
 

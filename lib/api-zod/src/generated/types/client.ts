@@ -5,14 +5,18 @@
  * BarberApp API
  * OpenAPI spec version: 0.1.0
  */
+import type { ClientRegistrationSource } from './clientRegistrationSource';
 
 export interface Client {
   id: number;
   name: string;
   phone: string;
+  registrationSource?: ClientRegistrationSource;
   /** @nullable */
   email?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  registeredByName?: string | null;
   createdAt: string;
 }

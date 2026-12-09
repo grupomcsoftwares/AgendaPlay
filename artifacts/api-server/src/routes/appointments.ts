@@ -1349,10 +1349,15 @@ router.post("/appointments", async (req, res): Promise<void> => {
     for (let i = 0; i < localDate.length; i++) hash = ((hash << 5) - hash + localDate.charCodeAt(i)) | 0;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(742003, ${hash})`);
 
-    let registeredClient: { id: number; name: string } | undefined;
+    const bookedForAnotherPerson = parsed.data.bookedForAnotherPerson ?? false;
+    let registeredClient: { id: number; name: string; registrationSource: string } | undefined;
     if (isAdminBooking && parsed.data.clientId != null) {
       const [selectedClient] = await tx
-        .select({ id: clientsTable.id, name: clientsTable.name })
+        .select({
+          id: clientsTable.id,
+          name: clientsTable.name,
+          registrationSource: clientsTable.registrationSource,
+        })
         .from(clientsTable)
         .where(and(
           eq(clientsTable.id, parsed.data.clientId),
@@ -1362,18 +1367,29 @@ router.post("/appointments", async (req, res): Promise<void> => {
       registeredClient = selectedClient;
     }
     if (!registeredClient && loyaltyPhone) {
-      const [phoneClient] = await tx
-        .select({ id: clientsTable.id, name: clientsTable.name })
+      const phoneClients = await tx
+        .select({
+          id: clientsTable.id,
+          name: clientsTable.name,
+          registrationSource: clientsTable.registrationSource,
+        })
         .from(clientsTable)
         .where(and(
           eq(clientsTable.userId, shopId),
           sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${loyaltyPhone}`,
+          ...(bookedForAnotherPerson
+            ? []
+            : [sql`${clientsTable.registrationSource} <> 'family_booking'`]),
         ))
         .orderBy(desc(clientsTable.createdAt), desc(clientsTable.id))
-        .limit(1);
-      registeredClient = phoneClient;
+        .limit(bookedForAnotherPerson ? 100 : 1);
+      registeredClient = bookedForAnotherPerson
+        ? phoneClients.find((client) =>
+            normalizeAppointmentClientName(client.name) ===
+            normalizeAppointmentClientName(parsed.data.clientName)
+          )
+        : phoneClients[0];
     }
-    const bookedForAnotherPerson = parsed.data.bookedForAnotherPerson ?? false;
     const appointmentClientName = resolveAppointmentClientName(
       parsed.data.clientName,
       registeredClient?.name,
@@ -1592,13 +1608,18 @@ router.post("/appointments", async (req, res): Promise<void> => {
     }
 
     // Auto-upsert client record for history, and link clientId to the appointment.
-    if (loyaltyPhone && appointmentClientName && (!bookedForAnotherPerson || registeredClient)) {
+    if (loyaltyPhone && appointmentClientName) {
       const clientId = registeredClient
         ? registeredClient.id
         : (await tx.insert(clientsTable).values({
             userId: shopId,
             name: appointmentClientName,
             phone: loyaltyPhone,
+            registrationSource: bookedForAnotherPerson
+              ? "family_booking"
+              : isAdminBooking
+                ? "barber_panel"
+                : "public_booking",
           }).returning({ id: clientsTable.id }))[0]?.id ?? null;
 
       // Link clientId so future edits to the client propagate to this appointment.

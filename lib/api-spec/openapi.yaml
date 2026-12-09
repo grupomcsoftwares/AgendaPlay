@@ -1517,9 +1517,14 @@ components:
           type: string
         phone:
           type: string
+        registrationSource:
+          type: string
+          enum: [unknown, barber_panel, public_booking, family_booking]
         email:
           type: ["string", "null"]
         notes:
+          type: ["string", "null"]
+        registeredByName:
           type: ["string", "null"]
         createdAt:
           type: string

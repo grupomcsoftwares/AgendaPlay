@@ -10,6 +10,17 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
+function getRegistrationSourceLabel(source?: string, registeredByName?: string | null): string {
+  if (source === "family_booking") {
+    return registeredByName
+      ? `Agendamento feito por ${registeredByName}`
+      : "Agendamento para familiar";
+  }
+  if (source === "public_booking") return "Link de agendamento";
+  if (source === "barber_panel") return "Cadastro pelo painel";
+  return "Origem não identificada";
+}
+
 export default function Clients() {
   const [search, setSearch] = useState("");
   const { data: clients, isLoading } = useListClients({ search: search || undefined }, { query: { queryKey: getListClientsQueryKey({ search: search || undefined }) } });
@@ -194,6 +205,9 @@ export default function Clients() {
                   <div className="min-w-0">
                     <p className="font-medium truncate">{client.name}</p>
                     <p className="text-sm text-muted-foreground">{client.phone || "—"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Origem: {getRegistrationSourceLabel(client.registrationSource, client.registeredByName)}
+                    </p>
                     <p className="text-xs text-muted-foreground">{new Date(client.createdAt).toLocaleDateString('pt-BR')}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -215,6 +229,7 @@ export default function Clients() {
                   <TableRow>
                     <TableHead>Nome</TableHead>
                     <TableHead>Telefone</TableHead>
+                    <TableHead>Origem do cadastro</TableHead>
                     <TableHead>Email</TableHead>
                     <TableHead>Cadastrado em</TableHead>
                     <TableHead className="text-right">Ações</TableHead>
@@ -225,6 +240,7 @@ export default function Clients() {
                     <TableRow key={client.id}>
                       <TableCell className="font-medium">{client.name}</TableCell>
                       <TableCell>{client.phone}</TableCell>
+                      <TableCell>{getRegistrationSourceLabel(client.registrationSource, client.registeredByName)}</TableCell>
                       <TableCell>{client.email || "-"}</TableCell>
                       <TableCell>{new Date(client.createdAt).toLocaleDateString('pt-BR')}</TableCell>
                       <TableCell className="text-right">

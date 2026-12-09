@@ -50,6 +50,7 @@ router.get("/b/client", async (req, res): Promise<void> => {
     .where(and(
       eq(clientsTable.userId, shopId),
       sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+      sql`${clientsTable.registrationSource} <> 'family_booking'`,
     ))
     .orderBy(desc(clientsTable.createdAt), desc(clientsTable.id))
     .limit(1);

@@ -7,6 +7,7 @@ export const clientsTable = pgTable("clients", {
   userId: text("user_id").notNull().default(""),
   name: text("name").notNull(),
   phone: text("phone").notNull(),
+  registrationSource: text("registration_source").notNull().default("unknown"),
   email: text("email"),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, and, inArray, isNull, or, sql } from "drizzle-orm";
+import { eq, and, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, clientsTable, appointmentsTable, queueTable, loyaltyPointsTable } from "@workspace/db";
 import {
   ListClientsQueryParams,
@@ -11,27 +11,36 @@ import {
 } from "@workspace/api-zod";
 import { broadcastQueueUpdate } from "./queue.js";
 import { requireActiveAuth } from "../middleware/accountActive.js";
+import { backfillFamilyBookingClients } from "../lib/familyClientBackfill.js";
 
 const router: IRouter = Router();
 
 router.get("/clients", requireActiveAuth, async (req, res): Promise<void> => {
   const userId = req.session.userId!;
   const query = ListClientsQueryParams.safeParse(req.query);
-  let clients;
-  if (query.success && query.data.search) {
-    clients = await db
-      .select()
-      .from(clientsTable)
-      .where(and(eq(clientsTable.userId, userId), ilike(clientsTable.name, `%${query.data.search}%`)))
-      .orderBy(clientsTable.name);
-  } else {
-    clients = await db.select().from(clientsTable)
-      .where(eq(clientsTable.userId, userId))
-      .orderBy(clientsTable.name);
+  await backfillFamilyBookingClients(userId);
+  const allClients = await db.select().from(clientsTable)
+    .where(eq(clientsTable.userId, userId))
+    .orderBy(clientsTable.name);
+  const search = query.success ? query.data.search?.trim().toLocaleLowerCase("pt-BR") : undefined;
+  const visibleClients = search
+    ? allClients.filter((client) =>
+        client.name.toLocaleLowerCase("pt-BR").includes(search) ||
+        client.phone.toLocaleLowerCase("pt-BR").includes(search)
+      )
+    : allClients;
+  const responsibleByPhone = new Map<string, string>();
+  for (const client of [...allClients].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())) {
+    if (client.registrationSource === "family_booking") continue;
+    const phone = client.phone.replace(/\D/g, "");
+    if (phone && !responsibleByPhone.has(phone)) responsibleByPhone.set(phone, client.name);
   }
-  res.json(clients.map((c) => ({
-    ...c,
-    createdAt: c.createdAt.toISOString(),
+  res.json(visibleClients.map((client) => ({
+    ...client,
+    registeredByName: client.registrationSource === "family_booking"
+      ? responsibleByPhone.get(client.phone.replace(/\D/g, "")) ?? null
+      : null,
+    createdAt: client.createdAt.toISOString(),
   })));
 });
 
@@ -42,7 +51,11 @@ router.post("/clients", requireActiveAuth, async (req, res): Promise<void> => {
     return;
   }
   const userId = req.session.userId!;
-  const [client] = await db.insert(clientsTable).values({ ...parsed.data, userId }).returning();
+  const [client] = await db.insert(clientsTable).values({
+    ...parsed.data,
+    userId,
+    registrationSource: "barber_panel",
+  }).returning();
   res.status(201).json({ ...client, createdAt: client.createdAt.toISOString() });
 });
 
@@ -108,9 +121,10 @@ router.patch("/clients/:id", requireActiveAuth, async (req, res): Promise<void> 
       // differently. Keep explicitly named family bookings unchanged.
     if (parsed.data.name) {
         const normalizedPhone = existing.phone.replace(/\D/g, "");
-        const appointmentByPhone = normalizedPhone.length >= 10
+      const legacyAppointmentByPhone = normalizedPhone.length >= 10
           ? and(
               isNull(appointmentsTable.clientId),
+              eq(appointmentsTable.bookedForAnotherPerson, false),
               or(
                 sql`regexp_replace(COALESCE(${appointmentsTable.subscriberPhone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
                 sql`regexp_replace(COALESCE(substring(${appointmentsTable.notes} from 'Tel:[[:space:]]*([^.]+)'), ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
@@ -122,10 +136,9 @@ router.patch("/clients/:id", requireActiveAuth, async (req, res): Promise<void> 
           .set({ clientName: parsed.data.name, clientId: params.data.id })
         .where(and(
           eq(appointmentsTable.userId, userId),
-            eq(appointmentsTable.bookedForAnotherPerson, false),
             or(
               eq(appointmentsTable.clientId, params.data.id),
-              ...(appointmentByPhone ? [appointmentByPhone] : []),
+              ...(legacyAppointmentByPhone ? [legacyAppointmentByPhone] : []),
             ),
         ))
         .returning({ id: appointmentsTable.id });

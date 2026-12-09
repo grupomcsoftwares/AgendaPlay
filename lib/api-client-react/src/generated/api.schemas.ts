@@ -53,14 +53,27 @@ export interface AdminOnlineUsers {
   updatedAt: string;
 }
 
+export type ClientRegistrationSource = typeof ClientRegistrationSource[keyof typeof ClientRegistrationSource];
+
+
+export const ClientRegistrationSource = {
+  unknown: 'unknown',
+  barber_panel: 'barber_panel',
+  public_booking: 'public_booking',
+  family_booking: 'family_booking',
+} as const;
+
 export interface Client {
   id: number;
   name: string;
   phone: string;
+  registrationSource?: ClientRegistrationSource;
   /** @nullable */
   email?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  registeredByName?: string | null;
   createdAt: string;
 }
 
