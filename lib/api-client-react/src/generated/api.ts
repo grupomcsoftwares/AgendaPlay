@@ -34,6 +34,7 @@ import type {
   CheckSubscriptionParams,
   Client,
   ClientInput,
+  ClientProfile,
   ClientSubscription,
   ClientSubscriptionInput,
   ClientUpdate,
@@ -596,6 +597,83 @@ export const useDeleteClient = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getDeleteClientMutationOptions(options));
     }
+
+export const getGetClientProfileUrl = (id: number,) => {
+
+
+
+
+  return `/api/clients/${id}/profile`
+}
+
+/**
+ * @summary Get a client profile with appointments and family members
+ */
+export const getClientProfile = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<ClientProfile> => {
+
+  return customFetch<ClientProfile>(getGetClientProfileUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetClientProfileQueryKey = (id: number,) => {
+    return [
+    `/api/clients/${id}/profile`
+    ] as const;
+    }
+
+
+export const getGetClientProfileQueryOptions = <TData = Awaited<ReturnType<typeof getClientProfile>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClientProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClientProfileQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getClientProfile>>> = ({ signal }) => getClientProfile(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getClientProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetClientProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getClientProfile>>>
+export type GetClientProfileQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a client profile with appointments and family members
+ */
+
+export function useGetClientProfile<TData = Awaited<ReturnType<typeof getClientProfile>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClientProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetClientProfileQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListServicesUrl = (params?: ListServicesParams,) => {
   const normalizedParams = new URLSearchParams();

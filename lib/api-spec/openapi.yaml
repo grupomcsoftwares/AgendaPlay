@@ -148,6 +148,27 @@ paths:
         "204":
           description: Deleted
 
+  /clients/{id}/profile:
+    get:
+      operationId: getClientProfile
+      tags: [clients]
+      summary: Get a client profile with appointments and family members
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Client profile and related history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientProfile"
+        "404":
+          description: Not found
+
   /services:
     get:
       operationId: listServices
@@ -1528,6 +1549,42 @@ components:
           type: ["string", "null"]
         createdAt:
           type: string
+
+    ClientAppointmentSummary:
+      type: object
+      required: [id, clientName, serviceName, servicePrice, scheduledAt, status, bookedForAnotherPerson]
+      properties:
+        id:
+          type: integer
+        clientName:
+          type: string
+        serviceName:
+          type: string
+        servicePrice:
+          type: number
+        scheduledAt:
+          type: string
+        status:
+          type: string
+        barberName:
+          type: ["string", "null"]
+        bookedForAnotherPerson:
+          type: boolean
+
+    ClientProfile:
+      type: object
+      required: [client, appointments, familyMembers]
+      properties:
+        client:
+          $ref: "#/components/schemas/Client"
+        appointments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientAppointmentSummary"
+        familyMembers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Client"
 
     ClientInput:
       type: object

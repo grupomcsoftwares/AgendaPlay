@@ -1,17 +1,52 @@
 import React, { useState } from "react";
-import { useListClients, useCreateClient, useUpdateClient, useDeleteClient, getListClientsQueryKey } from "@workspace/api-client-react";
+import {
+  getGetClientProfileQueryKey,
+  getListAppointmentsQueryKey,
+  getListClientsQueryKey,
+  getListLoyaltyClientsQueryKey,
+  useCreateClient,
+  useDeleteClient,
+  useGetClientProfile,
+  useListClients,
+  useListLoyaltyClients,
+  useUpdateClient,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Users } from "lucide-react";
+import { CalendarDays, CircleDollarSign, Clock3, Mail, Pencil, Phone, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { getPointsForPhone, splitClientAppointments } from "./clientProfileUtils";
 
 function getFamilyBookingResponsibleName(source?: string, registeredByName?: string | null): string {
   return source === "family_booking" ? registeredByName?.trim() ?? "" : "";
+}
+
+function formatAppointmentDate(value: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function getAppointmentStatusLabel(status: string): string {
+  const labels: Record<string, string> = {
+    pending: "Pendente",
+    pending_payment: "Pix pendente",
+    in_progress: "Em andamento",
+    completed: "Concluído",
+    cancelled: "Cancelado",
+    no_show: "Não compareceu",
+    payment_rejected: "Pix recusado",
+  };
+  return labels[status] ?? status;
 }
 
 export default function Clients() {
@@ -26,6 +61,25 @@ export default function Clients() {
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [profileClientId, setProfileClientId] = useState<number | null>(null);
+  const [editProfileClientId, setEditProfileClientId] = useState<number | null>(null);
+  const profileQuery = useGetClientProfile(profileClientId ?? 0, {
+    query: {
+      queryKey: getGetClientProfileQueryKey(profileClientId ?? 0),
+      enabled: profileClientId !== null,
+    },
+  });
+  const loyaltyQuery = useListLoyaltyClients({
+    query: {
+      queryKey: getListLoyaltyClientsQueryKey(),
+      enabled: profileClientId !== null,
+    },
+  });
+  const profile = profileQuery.data;
+  const appointmentGroups = splitClientAppointments(profile?.appointments ?? []);
+  const profilePoints = profile
+    ? getPointsForPhone(loyaltyQuery.data, profile.client.phone)
+    : 0;
 
   const [formData, setFormData] = useState({
     firstName: "",
@@ -40,8 +94,28 @@ export default function Clients() {
     setEditingId(null);
   };
 
+  const startEditingClient = (client: NonNullable<typeof clients>[number], fromProfile = false) => {
+    setEditingId(client.id);
+    const [first = "", ...rest] = client.name.split(" ");
+    setFormData({
+      firstName: first,
+      lastName: rest.join(" "),
+      phone: client.phone,
+      email: client.email || "",
+      notes: client.notes || "",
+    });
+    if (fromProfile) {
+      setEditProfileClientId(client.id);
+      setProfileClientId(null);
+    } else {
+      setEditProfileClientId(null);
+    }
+    setIsCreateOpen(true);
+  };
+
   const handleSave = () => {
     const fullName = `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
+    const profileToReopen = editProfileClientId;
     const payload = {
       name: fullName,
       phone: formData.phone,
@@ -55,8 +129,15 @@ export default function Clients() {
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
+            queryClient.invalidateQueries({ queryKey: getListAppointmentsQueryKey() });
+            queryClient.invalidateQueries({ queryKey: getListLoyaltyClientsQueryKey() });
+            if (profileToReopen !== null) {
+              queryClient.invalidateQueries({ queryKey: getGetClientProfileQueryKey(profileToReopen) });
+            }
             setIsCreateOpen(false);
             resetForm();
+            setEditProfileClientId(null);
+            if (profileToReopen !== null) setProfileClientId(profileToReopen);
             toast({ title: "Cliente atualizado" });
           }
         }
@@ -67,6 +148,7 @@ export default function Clients() {
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
+            queryClient.invalidateQueries({ queryKey: getListLoyaltyClientsQueryKey() });
             setIsCreateOpen(false);
             resetForm();
             toast({ title: "Cliente criado" });
@@ -99,7 +181,10 @@ export default function Clients() {
         </div>
         <Dialog open={isCreateOpen} onOpenChange={(open) => {
           setIsCreateOpen(open);
-          if (!open) resetForm();
+          if (!open) {
+            resetForm();
+            setEditProfileClientId(null);
+          }
         }}>
           <DialogTrigger asChild>
             <Button className="gap-2">
@@ -196,7 +281,13 @@ export default function Clients() {
               {clients.map((client) => (
                 <div key={client.id} className="flex items-center justify-between px-4 py-3 gap-3">
                   <div className="min-w-0">
-                    <p className="font-medium truncate">{client.name}</p>
+                      <button
+                        type="button"
+                        className="font-medium truncate text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                        onClick={() => setProfileClientId(client.id)}
+                      >
+                        {client.name}
+                      </button>
                     <p className="text-sm text-muted-foreground">{client.phone || "—"}</p>
                     {getFamilyBookingResponsibleName(client.registrationSource, client.registeredByName) && (
                       <p className="text-xs text-muted-foreground">
@@ -206,12 +297,7 @@ export default function Clients() {
                     <p className="text-xs text-muted-foreground">{new Date(client.createdAt).toLocaleDateString('pt-BR')}</p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
-                    <Button variant="ghost" size="icon" onClick={() => {
-                      setEditingId(client.id);
-                      const [first = "", ...rest] = client.name.split(" ");
-                      setFormData({ firstName: first, lastName: rest.join(" "), phone: client.phone, email: client.email || "", notes: client.notes || "" });
-                      setIsCreateOpen(true);
-                    }}><Pencil className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" aria-label={`Editar ${client.name}`} onClick={() => startEditingClient(client)}><Pencil className="h-4 w-4" /></Button>
                     <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(client.id)}><Trash2 className="h-4 w-4" /></Button>
                   </div>
                 </div>
@@ -233,18 +319,21 @@ export default function Clients() {
                 <TableBody>
                   {clients.map((client) => (
                     <TableRow key={client.id}>
-                      <TableCell className="font-medium">{client.name}</TableCell>
+                      <TableCell className="font-medium">
+                        <button
+                          type="button"
+                          className="text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                          onClick={() => setProfileClientId(client.id)}
+                        >
+                          {client.name}
+                        </button>
+                      </TableCell>
                       <TableCell>{client.phone}</TableCell>
                       <TableCell>{getFamilyBookingResponsibleName(client.registrationSource, client.registeredByName)}</TableCell>
                       <TableCell>{client.email || "-"}</TableCell>
                       <TableCell>{new Date(client.createdAt).toLocaleDateString('pt-BR')}</TableCell>
                       <TableCell className="text-right">
-                        <Button variant="ghost" size="icon" onClick={() => {
-                          setEditingId(client.id);
-                          const [first = "", ...rest] = client.name.split(" ");
-                          setFormData({ firstName: first, lastName: rest.join(" "), phone: client.phone, email: client.email || "", notes: client.notes || "" });
-                          setIsCreateOpen(true);
-                        }}><Pencil className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" aria-label={`Editar ${client.name}`} onClick={() => startEditingClient(client)}><Pencil className="h-4 w-4" /></Button>
                         <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(client.id)}><Trash2 className="h-4 w-4" /></Button>
                       </TableCell>
                     </TableRow>
@@ -255,6 +344,185 @@ export default function Clients() {
           </>
         )}
       </div>
+
+      <Dialog open={profileClientId !== null} onOpenChange={(open) => {
+        if (!open) setProfileClientId(null);
+      }}>
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{profile?.client.name ?? "Ficha do cliente"}</DialogTitle>
+          </DialogHeader>
+
+          {profileQuery.isLoading && !profile ? (
+            <div className="space-y-3 py-2" aria-label="Carregando ficha do cliente">
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-40 w-full" />
+            </div>
+          ) : profileQuery.isError && !profile ? (
+            <div className="space-y-3 py-6 text-center">
+              <p className="text-sm text-destructive" role="alert">
+                Não foi possível carregar os dados deste cliente.
+              </p>
+              <Button variant="outline" onClick={() => void profileQuery.refetch()}>
+                <RefreshCw className="mr-2 h-4 w-4" /> Tentar novamente
+              </Button>
+            </div>
+          ) : profile ? (
+            <div className="space-y-5">
+              {profileQuery.isError && (
+                <p className="text-sm text-destructive" role="alert">
+                  Não foi possível atualizar a ficha. Os dados carregados anteriormente continuam visíveis.
+                  <Button variant="link" className="h-auto px-1" onClick={() => void profileQuery.refetch()}>
+                    Tentar novamente
+                  </Button>
+                </p>
+              )}
+              <section className="rounded-lg border border-border p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 space-y-2">
+                    <h2 className="text-xl font-semibold break-words">{profile.client.name}</h2>
+                    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <Phone className="h-4 w-4 shrink-0" />
+                      <span>{profile.client.phone || "Telefone não informado"}</span>
+                    </p>
+                    {profile.client.email && (
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground break-all">
+                        <Mail className="h-4 w-4 shrink-0" />
+                        <span>{profile.client.email}</span>
+                      </p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Cliente desde {new Date(profile.client.createdAt).toLocaleDateString("pt-BR")}
+                    </p>
+                    {profile.client.notes && (
+                      <p className="text-sm whitespace-pre-wrap break-words">{profile.client.notes}</p>
+                    )}
+                  </div>
+                  <Button
+                    variant="outline"
+                    className="shrink-0"
+                    onClick={() => startEditingClient(profile.client, true)}
+                  >
+                    <Pencil className="mr-2 h-4 w-4" /> Editar cadastro
+                  </Button>
+                </div>
+              </section>
+
+              <section className="rounded-lg border border-border p-4">
+                <div className="flex items-start gap-3">
+                  <CircleDollarSign className="mt-0.5 h-5 w-5 text-primary" />
+                  <div>
+                    <p className="text-sm text-muted-foreground">Saldo de pontos vinculado ao telefone</p>
+                    {loyaltyQuery.isLoading && !loyaltyQuery.data ? (
+                      <Skeleton className="mt-2 h-7 w-20" />
+                    ) : loyaltyQuery.isError && !loyaltyQuery.data ? (
+                      <p className="mt-1 text-sm text-destructive" role="alert">Não foi possível carregar os pontos.</p>
+                    ) : (
+                      <p className="mt-1 text-2xl font-bold">{profilePoints.toLocaleString("pt-BR")} pts</p>
+                    )}
+                    {(profile.client.registrationSource === "family_booking" || profile.familyMembers.length > 0) && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Compartilhado entre cadastros que usam este telefone.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              {profile.familyMembers.length > 0 && (
+                <section className="space-y-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold">
+                    <Users className="h-4 w-4" /> Pessoas deste grupo familiar
+                  </h3>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {profile.familyMembers.map((familyMember) => (
+                      <button
+                        key={familyMember.id}
+                        type="button"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border p-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => setProfileClientId(familyMember.id)}
+                      >
+                        <span className="truncate font-medium">{familyMember.name}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">Ver ficha</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              <section className="space-y-3">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <CalendarDays className="h-4 w-4" /> Agendamentos
+                </h3>
+                <Tabs defaultValue="upcoming">
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="upcoming">Próximos ({appointmentGroups.upcoming.length})</TabsTrigger>
+                    <TabsTrigger value="history">Histórico ({appointmentGroups.history.length})</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="upcoming" className="mt-3 space-y-2">
+                    {appointmentGroups.upcoming.length === 0 ? (
+                      <p className="rounded-lg border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+                        Este cliente não tem próximos agendamentos.
+                      </p>
+                    ) : appointmentGroups.upcoming.map((appointment) => (
+                      <div key={appointment.id} className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="font-medium break-words">
+                            {appointment.bookedForAnotherPerson ? appointment.clientName : appointment.serviceName}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {appointment.bookedForAnotherPerson ? `${appointment.serviceName} · ` : ""}
+                            {formatAppointmentDate(appointment.scheduledAt)}
+                          </p>
+                          {appointment.barberName && (
+                            <p className="text-xs text-muted-foreground">Profissional: {appointment.barberName}</p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+                          <Badge variant="outline">{getAppointmentStatusLabel(appointment.status)}</Badge>
+                          <span className="text-sm font-semibold">
+                            {appointment.servicePrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </TabsContent>
+                  <TabsContent value="history" className="mt-3 space-y-2">
+                    {appointmentGroups.history.length === 0 ? (
+                      <p className="rounded-lg border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+                        Ainda não há agendamentos anteriores.
+                      </p>
+                    ) : appointmentGroups.history.map((appointment) => (
+                      <div key={appointment.id} className="flex flex-col gap-2 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
+                          <p className="font-medium break-words">
+                            {appointment.bookedForAnotherPerson ? appointment.clientName : appointment.serviceName}
+                          </p>
+                          <p className="flex items-center gap-1 text-sm text-muted-foreground">
+                            <Clock3 className="h-3.5 w-3.5" />
+                            {appointment.bookedForAnotherPerson ? `${appointment.serviceName} · ` : ""}
+                            {formatAppointmentDate(appointment.scheduledAt)}
+                          </p>
+                          {appointment.barberName && (
+                            <p className="text-xs text-muted-foreground">Profissional: {appointment.barberName}</p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
+                          <Badge variant="outline">{getAppointmentStatusLabel(appointment.status)}</Badge>
+                          <span className="text-sm font-semibold">
+                            {appointment.servicePrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </TabsContent>
+                </Tabs>
+              </section>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

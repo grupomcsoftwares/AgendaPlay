@@ -114,6 +114,47 @@ export const DeleteClientResponse = zod.void()
 
 
 /**
+ * @summary Get a client profile with appointments and family members
+ */
+export const GetClientProfileParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const GetClientProfileResponse = zod.object({
+  "client": zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "registrationSource": zod.enum(['unknown', 'barber_panel', 'public_booking', 'family_booking']).optional(),
+  "email": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "registeredByName": zod.string().nullish(),
+  "createdAt": zod.string()
+}),
+  "appointments": zod.array(zod.object({
+  "id": zod.number().int(),
+  "clientName": zod.string(),
+  "serviceName": zod.string(),
+  "servicePrice": zod.number(),
+  "scheduledAt": zod.string(),
+  "status": zod.string(),
+  "barberName": zod.string().nullish(),
+  "bookedForAnotherPerson": zod.boolean()
+})),
+  "familyMembers": zod.array(zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "registrationSource": zod.enum(['unknown', 'barber_panel', 'public_booking', 'family_booking']).optional(),
+  "email": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "registeredByName": zod.string().nullish(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
  * @summary List all services
  */
 export const ListServicesQueryParams = zod.object({

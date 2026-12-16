@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray, isNull, or, sql } from "drizzle-orm";
+import { eq, and, desc, inArray, isNull, or, sql } from "drizzle-orm";
 import { db, clientsTable, appointmentsTable, queueTable, loyaltyPointsTable } from "@workspace/db";
 import {
   ListClientsQueryParams,
@@ -8,6 +8,7 @@ import {
   UpdateClientParams,
   UpdateClientBody,
   DeleteClientParams,
+  GetClientProfileResponse,
 } from "@workspace/api-zod";
 import { broadcastQueueUpdate } from "./queue.js";
 import { requireActiveAuth } from "../middleware/accountActive.js";
@@ -42,6 +43,97 @@ router.get("/clients", requireActiveAuth, async (req, res): Promise<void> => {
       : null,
     createdAt: client.createdAt.toISOString(),
   })));
+});
+
+router.get("/clients/:id/profile", requireActiveAuth, async (req, res): Promise<void> => {
+  const params = GetClientParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const userId = req.session.userId!;
+  await backfillFamilyBookingClients(userId);
+
+  const [client] = await db.select().from(clientsTable)
+    .where(and(eq(clientsTable.id, params.data.id), eq(clientsTable.userId, userId)));
+  if (!client) {
+    res.status(404).json({ error: "Client not found" });
+    return;
+  }
+
+  const normalizedPhone = client.phone.replace(/\D/g, "");
+  const appointmentMatches = [
+    eq(appointmentsTable.clientId, client.id),
+    ...(client.registrationSource === "family_booking" || normalizedPhone.length < 10
+      ? []
+      : [
+          and(
+            isNull(appointmentsTable.clientId),
+            eq(appointmentsTable.bookedForAnotherPerson, false),
+            or(
+              sql`regexp_replace(COALESCE(${appointmentsTable.subscriberPhone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+              sql`regexp_replace(COALESCE(substring(${appointmentsTable.notes} from 'Tel:[[:space:]]*([^.]+)'), ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+            ),
+          ),
+        ]),
+  ];
+
+  const appointments = await db.select({
+    id: appointmentsTable.id,
+    clientName: appointmentsTable.clientName,
+    serviceName: appointmentsTable.serviceName,
+    servicePrice: appointmentsTable.servicePrice,
+    scheduledAt: appointmentsTable.scheduledAt,
+    status: appointmentsTable.status,
+    barberName: appointmentsTable.barberName,
+    bookedForAnotherPerson: appointmentsTable.bookedForAnotherPerson,
+  }).from(appointmentsTable)
+    .where(and(eq(appointmentsTable.userId, userId), or(...appointmentMatches)))
+    .orderBy(desc(appointmentsTable.scheduledAt));
+
+  let familyMembers: typeof client[] = [];
+  if (normalizedPhone.length >= 10) {
+    const familyProfiles = await db.select().from(clientsTable)
+      .where(and(
+        eq(clientsTable.userId, userId),
+        eq(clientsTable.registrationSource, "family_booking"),
+        sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+        sql`${clientsTable.id} <> ${client.id}`,
+      ))
+      .orderBy(clientsTable.name);
+
+    if (client.registrationSource === "family_booking") {
+      const [responsibleClient] = await db.select().from(clientsTable)
+        .where(and(
+          eq(clientsTable.userId, userId),
+          sql`${clientsTable.registrationSource} <> 'family_booking'`,
+          sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+        ))
+        .orderBy(desc(clientsTable.createdAt), desc(clientsTable.id))
+        .limit(1);
+      familyMembers = [
+        ...(responsibleClient ? [responsibleClient] : []),
+        ...familyProfiles,
+      ];
+    } else {
+      familyMembers = familyProfiles;
+    }
+  }
+
+  res.json(GetClientProfileResponse.parse({
+    client: { ...client, createdAt: client.createdAt.toISOString() },
+    appointments: appointments.map((appointment) => ({
+      ...appointment,
+      servicePrice: Number(appointment.servicePrice),
+      scheduledAt: appointment.scheduledAt.toISOString(),
+    })),
+    familyMembers: familyMembers.map((familyMember) => ({
+      ...familyMember,
+      registeredByName: null,
+      createdAt: familyMember.createdAt.toISOString(),
+    })),
+  }));
 });
 
 router.post("/clients", requireActiveAuth, async (req, res): Promise<void> => {

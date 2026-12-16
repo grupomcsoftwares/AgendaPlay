@@ -77,6 +77,24 @@ export interface Client {
   createdAt: string;
 }
 
+export interface ClientAppointmentSummary {
+  id: number;
+  clientName: string;
+  serviceName: string;
+  servicePrice: number;
+  scheduledAt: string;
+  status: string;
+  /** @nullable */
+  barberName?: string | null;
+  bookedForAnotherPerson: boolean;
+}
+
+export interface ClientProfile {
+  client: Client;
+  appointments: ClientAppointmentSummary[];
+  familyMembers: Client[];
+}
+
 export interface ClientInput {
   name: string;
   phone: string;
