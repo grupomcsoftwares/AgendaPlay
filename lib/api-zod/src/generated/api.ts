@@ -134,6 +134,13 @@ export const DeleteClientParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+
+
+
+export const DeleteClientBody = zod.object({
+  "snapshotToken": zod.string().min(1)
+})
+
 export const DeleteClientResponse = zod.void()
 
 
@@ -175,6 +182,38 @@ export const GetClientProfileResponse = zod.object({
   "registeredByName": zod.string().nullish(),
   "createdAt": zod.string()
 }))
+})
+
+
+/**
+ * @summary Get data affected by deleting a client
+ */
+export const GetClientDeleteImpactParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+
+
+
+export const GetClientDeleteImpactResponse = zod.object({
+  "clientName": zod.string(),
+  "phone": zod.string(),
+  "upcomingAppointments": zod.number().int(),
+  "historicalAppointments": zod.number().int(),
+  "loyaltyBalances": zod.array(zod.object({
+  "clientPhone": zod.string(),
+  "points": zod.number().int(),
+  "willBeDeleted": zod.boolean()
+})),
+  "loyaltyWillBeDeleted": zod.boolean(),
+  "otherProfilesWithPhone": zod.number().int(),
+  "activeSubscriptions": zod.array(zod.object({
+  "id": zod.number().int(),
+  "planName": zod.string().nullable(),
+  "expiresAt": zod.string().nullable(),
+  "creditsRemaining": zod.number().int().nullable()
+})),
+  "snapshotToken": zod.string().min(1)
 })
 
 

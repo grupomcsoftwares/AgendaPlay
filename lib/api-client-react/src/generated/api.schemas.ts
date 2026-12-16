@@ -95,6 +95,44 @@ export interface ClientProfile {
   familyMembers: Client[];
 }
 
+export interface ClientDeleteImpactSubscription {
+  id: number;
+  /** @nullable */
+  planName: string | null;
+  /** @nullable */
+  expiresAt: string | null;
+  /** @nullable */
+  creditsRemaining: number | null;
+}
+
+export interface ClientDeleteImpactLoyaltyBalance {
+  clientPhone: string;
+  points: number;
+  willBeDeleted: boolean;
+}
+
+export interface ClientDeleteImpact {
+  clientName: string;
+  phone: string;
+  upcomingAppointments: number;
+  historicalAppointments: number;
+  loyaltyBalances: ClientDeleteImpactLoyaltyBalance[];
+  loyaltyWillBeDeleted: boolean;
+  otherProfilesWithPhone: number;
+  activeSubscriptions: ClientDeleteImpactSubscription[];
+  /** @minLength 1 */
+  snapshotToken: string;
+}
+
+export interface ClientDeletionConfirmation {
+  /** @minLength 1 */
+  snapshotToken: string;
+}
+
+export interface ClientDeleteConflict {
+  error: string;
+}
+
 export interface ClientInput {
   name: string;
   phone: string;

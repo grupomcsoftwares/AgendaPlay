@@ -1,6 +1,14 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, inArray, isNull, or, sql } from "drizzle-orm";
-import { db, clientsTable, appointmentsTable, queueTable, loyaltyPointsTable } from "@workspace/db";
+import {
+  db,
+  clientsTable,
+  appointmentsTable,
+  queueTable,
+  loyaltyPointsTable,
+  clientSubscriptionsTable,
+  subscriptionPlansTable,
+} from "@workspace/db";
 import {
   ListClientsQueryParams,
   CreateClientBody,
@@ -8,16 +16,102 @@ import {
   UpdateClientParams,
   UpdateClientBody,
   DeleteClientParams,
+  DeleteClientBody,
   FindClientsByPhoneQueryParams,
   FindClientsByPhoneResponse,
   GetClientProfileResponse,
+  GetClientDeleteImpactParams,
+  GetClientDeleteImpactResponse,
 } from "@workspace/api-zod";
 import { broadcastQueueUpdate } from "./queue.js";
 import { requireActiveAuth } from "../middleware/accountActive.js";
 import { backfillFamilyBookingClients } from "../lib/familyClientBackfill.js";
 import { duplicatePhoneConfirmationMatches } from "../lib/clientPhoneDuplicates.js";
+import { buildClientDeletionImpact } from "../lib/clientDeletionImpact.js";
 
 const router: IRouter = Router();
+type ClientDeletionSelectExecutor = Pick<typeof db, "select">;
+
+async function loadClientDeletionImpact(
+  executor: ClientDeletionSelectExecutor,
+  userId: string,
+  client: typeof clientsTable.$inferSelect,
+) {
+  const normalizedPhone = client.phone.replace(/\D/g, "");
+  const appointmentMatches = [eq(appointmentsTable.clientId, client.id)];
+  if (client.registrationSource !== "family_booking" && normalizedPhone.length >= 10) {
+    appointmentMatches.push(
+      and(
+        isNull(appointmentsTable.clientId),
+        eq(appointmentsTable.bookedForAnotherPerson, false),
+        or(
+          sql`regexp_replace(COALESCE(${appointmentsTable.subscriberPhone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+          sql`regexp_replace(COALESCE(substring(${appointmentsTable.notes} from 'Tel:[[:space:]]*([^.]+)'), ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+        ),
+      )!,
+    );
+  }
+
+  const appointments = await executor.select({
+    id: appointmentsTable.id,
+    scheduledAt: appointmentsTable.scheduledAt,
+    status: appointmentsTable.status,
+  }).from(appointmentsTable)
+    .where(and(eq(appointmentsTable.userId, userId), or(...appointmentMatches)));
+
+  const otherProfiles = normalizedPhone
+    ? await executor.select({ id: clientsTable.id }).from(clientsTable)
+        .where(and(
+          eq(clientsTable.userId, userId),
+          sql`${clientsTable.id} <> ${client.id}`,
+          sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+        ))
+    : [];
+
+  const loyaltyPhoneMatch = normalizedPhone
+    ? sql`regexp_replace(COALESCE(${loyaltyPointsTable.clientPhone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`
+    : eq(loyaltyPointsTable.clientPhone, client.phone);
+  const loyaltyBalances = await executor.select({
+    clientPhone: loyaltyPointsTable.clientPhone,
+    points: loyaltyPointsTable.points,
+    updatedAt: loyaltyPointsTable.updatedAt,
+  }).from(loyaltyPointsTable)
+    .where(and(
+      eq(loyaltyPointsTable.userId, userId),
+      loyaltyPhoneMatch,
+    ));
+
+  const activeSubscriptions = normalizedPhone
+    ? await executor.select({
+        id: clientSubscriptionsTable.id,
+        planName: subscriptionPlansTable.name,
+        expiresAt: clientSubscriptionsTable.expiresAt,
+        creditsRemaining: clientSubscriptionsTable.creditsRemaining,
+      }).from(clientSubscriptionsTable)
+        .leftJoin(
+          subscriptionPlansTable,
+          and(
+            eq(subscriptionPlansTable.id, clientSubscriptionsTable.planId),
+            eq(subscriptionPlansTable.userId, userId),
+          ),
+        )
+        .where(and(
+          eq(clientSubscriptionsTable.userId, userId),
+          eq(clientSubscriptionsTable.status, "active"),
+          sql`regexp_replace(COALESCE(${clientSubscriptionsTable.clientPhone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+          sql`(${clientSubscriptionsTable.expiresAt} IS NULL OR ${clientSubscriptionsTable.expiresAt} > NOW())`,
+        ))
+        .orderBy(desc(clientSubscriptionsTable.createdAt))
+    : [];
+
+  return buildClientDeletionImpact({
+    client,
+    appointments,
+    loyaltyBalances,
+    otherProfilesWithPhone: otherProfiles.length,
+    activeSubscriptions,
+  });
+}
 
 router.get("/clients", requireActiveAuth, async (req, res): Promise<void> => {
   const userId = req.session.userId!;
@@ -164,6 +258,25 @@ router.get("/clients/:id/profile", requireActiveAuth, async (req, res): Promise<
       createdAt: familyMember.createdAt.toISOString(),
     })),
   }));
+});
+
+router.get("/clients/:id/delete-impact", requireActiveAuth, async (req, res): Promise<void> => {
+  const params = GetClientDeleteImpactParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const userId = req.session.userId!;
+  const [client] = await db.select().from(clientsTable)
+    .where(and(eq(clientsTable.id, params.data.id), eq(clientsTable.userId, userId)));
+  if (!client) {
+    res.status(404).json({ error: "Client not found" });
+    return;
+  }
+
+  const impact = await loadClientDeletionImpact(db, userId, client);
+  res.json(GetClientDeleteImpactResponse.parse(impact));
 });
 
 router.post("/clients", requireActiveAuth, async (req, res): Promise<void> => {
@@ -328,14 +441,24 @@ router.delete("/clients/:id", requireActiveAuth, async (req, res): Promise<void>
     res.status(400).json({ error: params.error.message });
     return;
   }
+  const confirmation = DeleteClientBody.safeParse(req.body);
+  if (!confirmation.success) {
+    res.status(400).json({ error: confirmation.error.message });
+    return;
+  }
   const userId = req.session.userId!;
-  const client = await db.transaction(async (tx) => {
+  const deletion = await db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
       .from(clientsTable)
       .where(and(eq(clientsTable.id, params.data.id), eq(clientsTable.userId, userId)))
       .for("update");
-    if (!existing) return null;
+    if (!existing) return { kind: "not-found" as const };
+
+    const latestImpact = await loadClientDeletionImpact(tx, userId, existing);
+    if (latestImpact.snapshotToken !== confirmation.data.snapshotToken) {
+      return { kind: "stale" as const };
+    }
 
     // Snapshot the phone before the client row is removed. This preserves
     // history for older plan appointments that predate subscriber_phone.
@@ -367,31 +490,25 @@ router.delete("/clients/:id", requireActiveAuth, async (req, res): Promise<void>
     await tx.delete(clientsTable)
       .where(and(eq(clientsTable.id, params.data.id), eq(clientsTable.userId, userId)));
 
-    const normalizedPhone = existing.phone.replace(/\D/g, "");
-    const [anotherClientWithPhone] = normalizedPhone
-      ? await tx
-          .select({ id: clientsTable.id })
-          .from(clientsTable)
-          .where(and(
-            eq(clientsTable.userId, userId),
-            sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
-          ))
-          .limit(1)
-      : [];
-
     // Loyalty balances are keyed by phone and shared with family members.
     // Deleting one family profile must not erase that shared balance.
-    if (!anotherClientWithPhone) {
+    if (latestImpact.loyaltyWillBeDeleted) {
       await tx.delete(loyaltyPointsTable)
         .where(and(
           eq(loyaltyPointsTable.userId, userId),
           eq(loyaltyPointsTable.clientPhone, existing.phone),
         ));
     }
-    return existing;
+    return { kind: "deleted" as const };
   });
-  if (!client) {
+  if (deletion.kind === "not-found") {
     res.status(404).json({ error: "Client not found" });
+    return;
+  }
+  if (deletion.kind === "stale") {
+    res.status(409).json({
+      error: "Os dados associados ao cliente mudaram. Atualize o resumo antes de confirmar a exclusão.",
+    });
     return;
   }
   res.sendStatus(204);

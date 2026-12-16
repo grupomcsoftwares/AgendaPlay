@@ -176,9 +176,25 @@ paths:
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientDeletionConfirmation"
       responses:
         "204":
           description: Deleted
+        "400":
+          description: Invalid confirmation
+        "404":
+          description: Client not found
+        "409":
+          description: Related data changed after the impact summary was loaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDeleteConflict"
 
   /clients/{id}/profile:
     get:
@@ -200,6 +216,27 @@ paths:
                 $ref: "#/components/schemas/ClientProfile"
         "404":
           description: Not found
+
+  /clients/{id}/delete-impact:
+    get:
+      operationId: getClientDeleteImpact
+      tags: [clients]
+      summary: Get data affected by deleting a client
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Authenticated summary of data preserved or removed with the client
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClientDeleteImpact"
+        "404":
+          description: Client not found
 
   /services:
     get:
@@ -1617,6 +1654,82 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Client"
+
+    ClientDeleteImpactSubscription:
+      type: object
+      required: [id, planName, expiresAt, creditsRemaining]
+      properties:
+        id:
+          type: integer
+        planName:
+          type: ["string", "null"]
+        expiresAt:
+          type: ["string", "null"]
+        creditsRemaining:
+          type: ["integer", "null"]
+
+    ClientDeleteImpactLoyaltyBalance:
+      type: object
+      required: [clientPhone, points, willBeDeleted]
+      properties:
+        clientPhone:
+          type: string
+        points:
+          type: integer
+        willBeDeleted:
+          type: boolean
+
+    ClientDeleteImpact:
+      type: object
+      required:
+        - clientName
+        - phone
+        - upcomingAppointments
+        - historicalAppointments
+        - loyaltyBalances
+        - loyaltyWillBeDeleted
+        - otherProfilesWithPhone
+        - activeSubscriptions
+        - snapshotToken
+      properties:
+        clientName:
+          type: string
+        phone:
+          type: string
+        upcomingAppointments:
+          type: integer
+        historicalAppointments:
+          type: integer
+        loyaltyBalances:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientDeleteImpactLoyaltyBalance"
+        loyaltyWillBeDeleted:
+          type: boolean
+        otherProfilesWithPhone:
+          type: integer
+        activeSubscriptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClientDeleteImpactSubscription"
+        snapshotToken:
+          type: string
+          minLength: 1
+
+    ClientDeletionConfirmation:
+      type: object
+      required: [snapshotToken]
+      properties:
+        snapshotToken:
+          type: string
+          minLength: 1
+
+    ClientDeleteConflict:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
 
     ClientInput:
       type: object

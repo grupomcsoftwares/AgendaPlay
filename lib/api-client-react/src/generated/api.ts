@@ -33,6 +33,9 @@ import type {
   BarberUpdate,
   CheckSubscriptionParams,
   Client,
+  ClientDeleteConflict,
+  ClientDeleteImpact,
+  ClientDeletionConfirmation,
   ClientInput,
   ClientProfile,
   ClientSubscription,
@@ -621,14 +624,29 @@ export const getDeleteClientUrl = (id: number,) => {
 /**
  * @summary Delete a client
  */
-export const deleteClient = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const deleteClient = async (id: number,
+    clientDeletionConfirmation: ClientDeletionConfirmation, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
-  return customFetch<void>(getDeleteClientUrl(id),
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<void>(getDeleteClientUrl(id),
   {
     ...options,
-    method: 'DELETE'
-
-
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(clientDeletionConfirmation)
   }
 );}
 
@@ -638,7 +656,7 @@ export const deleteClient = async (id: number, options?: Parameters<typeof custo
 
 export const getDeleteClientMutationKey = () => ['deleteClient'] as const;
 
-export const getDeleteClientMutationOptions = <TError = ErrorType<unknown>,
+export const getDeleteClientMutationOptions = <TError = ErrorType<void | ClientDeleteConflict>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteClient>>, TError,DeleteClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof deleteClient>>, TError,DeleteClientMutationVariables, TContext> => {
 
@@ -653,9 +671,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteClient>>, DeleteClientMutationVariables> = (props) => {
-          const {id} = props ?? {};
+          const {id,data} = props ?? {};
 
-          return  deleteClient(id,requestOptions)
+          return  deleteClient(id,data,requestOptions)
         }
 
 
@@ -666,14 +684,14 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type DeleteClientMutationResult = NonNullable<Awaited<ReturnType<typeof deleteClient>>>
-
-    export type DeleteClientMutationError = ErrorType<unknown>
-    export type DeleteClientMutationVariables = {id: number}
+    export type DeleteClientMutationBody = BodyType<ClientDeletionConfirmation>
+    export type DeleteClientMutationError = ErrorType<void | ClientDeleteConflict>
+    export type DeleteClientMutationVariables = {id: number;data: BodyType<ClientDeletionConfirmation>}
 
     /**
  * @summary Delete a client
  */
-export const useDeleteClient = <TError = ErrorType<unknown>,
+export const useDeleteClient = <TError = ErrorType<void | ClientDeleteConflict>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteClient>>, TError,DeleteClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof deleteClient>>,
@@ -749,6 +767,83 @@ export function useGetClientProfile<TData = Awaited<ReturnType<typeof getClientP
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetClientProfileQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetClientDeleteImpactUrl = (id: number,) => {
+
+
+
+
+  return `/api/clients/${id}/delete-impact`
+}
+
+/**
+ * @summary Get data affected by deleting a client
+ */
+export const getClientDeleteImpact = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<ClientDeleteImpact> => {
+
+  return customFetch<ClientDeleteImpact>(getGetClientDeleteImpactUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetClientDeleteImpactQueryKey = (id: number,) => {
+    return [
+    `/api/clients/${id}/delete-impact`
+    ] as const;
+    }
+
+
+export const getGetClientDeleteImpactQueryOptions = <TData = Awaited<ReturnType<typeof getClientDeleteImpact>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClientDeleteImpact>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetClientDeleteImpactQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getClientDeleteImpact>>> = ({ signal }) => getClientDeleteImpact(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getClientDeleteImpact>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetClientDeleteImpactQueryResult = NonNullable<Awaited<ReturnType<typeof getClientDeleteImpact>>>
+export type GetClientDeleteImpactQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get data affected by deleting a client
+ */
+
+export function useGetClientDeleteImpact<TData = Awaited<ReturnType<typeof getClientDeleteImpact>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getClientDeleteImpact>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetClientDeleteImpactQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

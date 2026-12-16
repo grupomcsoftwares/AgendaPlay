@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import {
   getFindClientsByPhoneQueryKey,
+  getGetClientDeleteImpactQueryKey,
   getGetClientProfileQueryKey,
   getListAppointmentsQueryKey,
   getListClientsQueryKey,
@@ -8,6 +9,7 @@ import {
   useCreateClient,
   useDeleteClient,
   useFindClientsByPhone,
+  useGetClientDeleteImpact,
   useGetClientProfile,
   useListClients,
   useListLoyaltyClients,
@@ -18,7 +20,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, CircleDollarSign, Clock3, Mail, Pencil, Phone, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +73,8 @@ export default function Clients() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [profileClientId, setProfileClientId] = useState<number | null>(null);
   const [editProfileClientId, setEditProfileClientId] = useState<number | null>(null);
+  const [deletingClientId, setDeletingClientId] = useState<number | null>(null);
+  const [deleteConflictMessage, setDeleteConflictMessage] = useState("");
   const [duplicateSearchPhone, setDuplicateSearchPhone] = useState("");
   const [confirmedDuplicateKey, setConfirmedDuplicateKey] = useState("");
   const [duplicateConflictMessage, setDuplicateConflictMessage] = useState("");
@@ -78,6 +82,12 @@ export default function Clients() {
     query: {
       queryKey: getGetClientProfileQueryKey(profileClientId ?? 0),
       enabled: profileClientId !== null,
+    },
+  });
+  const deleteImpactQuery = useGetClientDeleteImpact(deletingClientId ?? 0, {
+    query: {
+      queryKey: getGetClientDeleteImpactQueryKey(deletingClientId ?? 0),
+      enabled: deletingClientId !== null,
     },
   });
   const loyaltyQuery = useListLoyaltyClients({
@@ -243,17 +253,48 @@ export default function Clients() {
   };
 
   const handleDelete = (id: number) => {
-    if (confirm("Tem certeza que deseja remover este cliente?")) {
-      deleteClient.mutate(
-        { id },
-        {
-          onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
-            toast({ title: "Cliente removido" });
+    setDeleteConflictMessage("");
+    setDeletingClientId(id);
+  };
+
+  const confirmDeleteClient = () => {
+    if (deletingClientId === null || !deleteImpactQuery.data || deleteImpactQuery.isFetching) return;
+
+    deleteClient.mutate(
+      {
+        id: deletingClientId,
+        data: { snapshotToken: deleteImpactQuery.data.snapshotToken },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListLoyaltyClientsQueryKey() });
+          setDeletingClientId(null);
+          setDeleteConflictMessage("");
+          toast({ title: "Cadastro do cliente excluído" });
+        },
+        onError: (error) => {
+          if (error instanceof ApiError && error.status === 409) {
+            setDeleteConflictMessage(
+              "Os dados associados mudaram desde a última consulta. Atualizamos o resumo; confira novamente antes de excluir.",
+            );
+            void queryClient.invalidateQueries({
+              queryKey: getGetClientDeleteImpactQueryKey(deletingClientId),
+            });
+            return;
           }
-        }
-      );
-    }
+
+          if (error instanceof ApiError && error.status === 404) {
+            queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
+          }
+          toast({
+            title: "Não foi possível excluir o cadastro",
+            description: error instanceof Error ? error.message : "Nenhum dado foi confirmado como excluído. Tente novamente.",
+            variant: "destructive",
+          });
+        },
+      },
+    );
   };
 
   const openExistingClient = (client: NonNullable<typeof clients>[number]) => {
@@ -478,7 +519,16 @@ export default function Clients() {
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <Button variant="ghost" size="icon" aria-label={`Editar ${client.name}`} onClick={() => startEditingClient(client)}><Pencil className="h-4 w-4" /></Button>
-                    <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(client.id)}><Trash2 className="h-4 w-4" /></Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                      aria-label={`Excluir ${client.name}`}
+                      data-testid={`button-delete-client-${client.id}`}
+                      onClick={() => handleDelete(client.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -514,7 +564,16 @@ export default function Clients() {
                       <TableCell>{new Date(client.createdAt).toLocaleDateString('pt-BR')}</TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="icon" aria-label={`Editar ${client.name}`} onClick={() => startEditingClient(client)}><Pencil className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDelete(client.id)}><Trash2 className="h-4 w-4" /></Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          aria-label={`Excluir ${client.name}`}
+                          data-testid={`button-delete-client-${client.id}`}
+                          onClick={() => handleDelete(client.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -524,6 +583,180 @@ export default function Clients() {
           </>
         )}
       </div>
+
+      <Dialog
+        open={deletingClientId !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteClient.isPending) {
+            setDeletingClientId(null);
+            setDeleteConflictMessage("");
+          }
+        }}
+      >
+        <DialogContent
+          className="w-[calc(100vw-1rem)] max-h-[90dvh] overflow-y-auto sm:max-w-lg"
+          data-testid="dialog-delete-client-impact"
+        >
+          <DialogHeader>
+            <DialogTitle>
+              Excluir {deleteImpactQuery.data?.clientName ?? "cadastro do cliente"}?
+            </DialogTitle>
+            <DialogDescription>
+              Confira o que será removido e o que continuará preservado.
+            </DialogDescription>
+          </DialogHeader>
+
+          {deleteConflictMessage && (
+            <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert" data-testid="status-delete-client-conflict">
+              {deleteConflictMessage}
+            </p>
+          )}
+
+          {deleteImpactQuery.isLoading && !deleteImpactQuery.data ? (
+            <div className="space-y-3" aria-label="Carregando resumo da exclusão">
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-20 w-full" />
+            </div>
+          ) : deleteImpactQuery.isError && !deleteImpactQuery.data ? (
+            <div className="space-y-3 rounded-md border border-destructive/40 p-4">
+              <p className="text-sm text-destructive" role="alert">
+                Não foi possível carregar o resumo. Nenhum dado foi alterado.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="button-retry-delete-impact"
+                onClick={() => void deleteImpactQuery.refetch()}
+              >
+                <RefreshCw className="mr-2 h-4 w-4" /> Tentar novamente
+              </Button>
+            </div>
+          ) : deleteImpactQuery.data ? (
+            <div className="space-y-3">
+              {deleteImpactQuery.isError && (
+                <div className="rounded-md border border-destructive/40 p-3">
+                  <p className="text-sm text-destructive" role="alert">
+                    Não foi possível atualizar o resumo. Recarregue antes de excluir.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto px-0"
+                    data-testid="button-retry-delete-impact-refresh"
+                    onClick={() => void deleteImpactQuery.refetch()}
+                  >
+                    Tentar novamente
+                  </Button>
+                </div>
+              )}
+              <p className="text-sm text-muted-foreground">
+                Telefone: <span className="font-medium text-foreground">{deleteImpactQuery.data.phone}</span>
+              </p>
+              <section className="rounded-lg border border-border p-3" data-testid="summary-delete-client-appointments">
+                <h3 className="font-medium">Agendamentos</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {deleteImpactQuery.data.upcomingAppointments} futuros e {deleteImpactQuery.data.historicalAppointments} anteriores ou finalizados.
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Os agendamentos serão mantidos; nenhum será excluído.
+                </p>
+              </section>
+              <section className="rounded-lg border border-border p-3" data-testid="summary-delete-client-points">
+                <h3 className="font-medium">Pontos compartilhados</h3>
+                {deleteImpactQuery.data.loyaltyBalances.length === 0 ? (
+                  <p className="mt-1 text-sm text-muted-foreground">Nenhum saldo de pontos encontrado para este telefone.</p>
+                ) : (
+                  <div className="mt-2 space-y-2">
+                    {deleteImpactQuery.data.loyaltyBalances.map((balance) => (
+                        <div
+                          key={balance.clientPhone}
+                          className="rounded-md bg-muted/40 p-2"
+                          data-testid={`summary-delete-client-points-${balance.clientPhone.replace(/\D/g, "")}`}
+                        >
+                        <p className="text-sm">
+                          {balance.points.toLocaleString("pt-BR")} pts · telefone {balance.clientPhone}
+                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {balance.willBeDeleted
+                            ? "Este saldo será removido, pois nenhum outro cadastro compartilha o telefone."
+                            : deleteImpactQuery.data.otherProfilesWithPhone > 0
+                              ? `Este saldo será preservado e continuará compartilhado com outros ${deleteImpactQuery.data.otherProfilesWithPhone} cadastro(s).`
+                              : "Este saldo será mantido conforme a regra atual de vínculo do telefone."}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+              <section className="rounded-lg border border-border p-3" data-testid="summary-delete-client-subscriptions">
+                <h3 className="font-medium">Assinaturas</h3>
+                {deleteImpactQuery.data.activeSubscriptions.length === 0 ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Nenhuma assinatura ativa identificada. A exclusão não remove nem cancela assinaturas.
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-2 space-y-2">
+                      {deleteImpactQuery.data.activeSubscriptions.map((subscription) => (
+                        <div
+                          key={subscription.id}
+                          className="rounded-md bg-muted/40 p-2 text-sm"
+                          data-testid={`summary-delete-client-subscription-${subscription.id}`}
+                        >
+                          <p className="font-medium">{subscription.planName ?? "Plano sem nome"}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {subscription.creditsRemaining ?? 0} crédito(s) restante(s)
+                            {subscription.expiresAt
+                              ? ` · vence em ${new Date(subscription.expiresAt).toLocaleDateString("pt-BR")}`
+                              : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      As assinaturas continuarão ativas; a exclusão não as cancela.
+                    </p>
+                  </>
+                )}
+              </section>
+              <p className="text-sm">
+                O cadastro de <strong>{deleteImpactQuery.data.clientName}</strong> será removido. Agendamentos e assinaturas permanecem; confira acima se algum saldo será removido.
+              </p>
+            </div>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="button-cancel-delete-client"
+              disabled={deleteClient.isPending}
+              onClick={() => {
+                setDeletingClientId(null);
+                setDeleteConflictMessage("");
+              }}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              data-testid="button-confirm-delete-client"
+              disabled={
+                !deleteImpactQuery.data ||
+                deleteImpactQuery.isLoading ||
+                deleteImpactQuery.isFetching ||
+                deleteImpactQuery.isError ||
+                deleteClient.isPending
+              }
+              onClick={confirmDeleteClient}
+            >
+              {deleteClient.isPending ? "Excluindo…" : "Excluir cadastro"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={profileClientId !== null} onOpenChange={(open) => {
         if (!open) setProfileClientId(null);
