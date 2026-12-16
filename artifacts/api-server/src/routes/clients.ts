@@ -8,11 +8,14 @@ import {
   UpdateClientParams,
   UpdateClientBody,
   DeleteClientParams,
+  FindClientsByPhoneQueryParams,
+  FindClientsByPhoneResponse,
   GetClientProfileResponse,
 } from "@workspace/api-zod";
 import { broadcastQueueUpdate } from "./queue.js";
 import { requireActiveAuth } from "../middleware/accountActive.js";
 import { backfillFamilyBookingClients } from "../lib/familyClientBackfill.js";
+import { duplicatePhoneConfirmationMatches } from "../lib/clientPhoneDuplicates.js";
 
 const router: IRouter = Router();
 
@@ -43,6 +46,33 @@ router.get("/clients", requireActiveAuth, async (req, res): Promise<void> => {
       : null,
     createdAt: client.createdAt.toISOString(),
   })));
+});
+
+router.get("/clients/phone-candidates", requireActiveAuth, async (req, res): Promise<void> => {
+  const parsed = FindClientsByPhoneQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const userId = req.session.userId!;
+  const normalizedPhone = parsed.data.phone.replace(/\D/g, "");
+  if (!normalizedPhone) {
+    res.status(400).json({ error: "Informe um telefone válido." });
+    return;
+  }
+
+  const candidates = await db.select().from(clientsTable)
+    .where(and(
+      eq(clientsTable.userId, userId),
+      sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+    ))
+    .orderBy(clientsTable.name);
+
+  res.json(FindClientsByPhoneResponse.parse(candidates.map((client) => ({
+    ...client,
+    createdAt: client.createdAt.toISOString(),
+  }))));
 });
 
 router.get("/clients/:id/profile", requireActiveAuth, async (req, res): Promise<void> => {
@@ -143,11 +173,43 @@ router.post("/clients", requireActiveAuth, async (req, res): Promise<void> => {
     return;
   }
   const userId = req.session.userId!;
-  const [client] = await db.insert(clientsTable).values({
-    ...parsed.data,
-    userId,
-    registrationSource: "barber_panel",
-  }).returning();
+  const { confirmedDuplicateClientIds = [], ...clientData } = parsed.data;
+  const normalizedPhone = clientData.phone.replace(/\D/g, "");
+  if (!normalizedPhone) {
+    res.status(400).json({ error: "Informe um telefone válido." });
+    return;
+  }
+
+  const creation = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${userId}), hashtext(${normalizedPhone}))`);
+    const existingClients = await tx.select({ id: clientsTable.id }).from(clientsTable)
+      .where(and(
+        eq(clientsTable.userId, userId),
+        sql`regexp_replace(COALESCE(${clientsTable.phone}, ''), '[^0-9]', '', 'g') = ${normalizedPhone}`,
+      ));
+    if (!duplicatePhoneConfirmationMatches(
+      existingClients.map((client) => client.id),
+      confirmedDuplicateClientIds,
+    )) {
+      return { kind: "duplicate" as const };
+    }
+
+    const [client] = await tx.insert(clientsTable).values({
+      ...clientData,
+      userId,
+      registrationSource: "barber_panel",
+    }).returning();
+    return { kind: "created" as const, client };
+  });
+
+  if (creation.kind === "duplicate") {
+    res.status(409).json({
+      error: "O telefone já está associado a outro cadastro. Confira os resultados e confirme novamente.",
+    });
+    return;
+  }
+
+  const { client } = creation;
   res.status(201).json({ ...client, createdAt: client.createdAt.toISOString() });
 });
 

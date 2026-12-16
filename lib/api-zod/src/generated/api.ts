@@ -43,7 +43,8 @@ export const CreateClientBody = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().optional(),
-  "notes": zod.string().optional()
+  "notes": zod.string().optional(),
+  "confirmedDuplicateClientIds": zod.array(zod.number().int()).optional().describe('IDs of same-phone clients the barber explicitly confirmed before creating another record')
 })
 
 export const CreateClientResponse = zod.object({
@@ -56,6 +57,29 @@ export const CreateClientResponse = zod.object({
   "registeredByName": zod.string().nullish(),
   "createdAt": zod.string()
 })
+
+
+/**
+ * @summary Find same-shop client records by normalized phone
+ */
+
+
+
+export const FindClientsByPhoneQueryParams = zod.object({
+  "phone": zod.coerce.string().min(1)
+})
+
+export const FindClientsByPhoneResponseItem = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "registrationSource": zod.enum(['unknown', 'barber_panel', 'public_booking', 'family_booking']).optional(),
+  "email": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "registeredByName": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+export const FindClientsByPhoneResponse = zod.array(FindClientsByPhoneResponseItem)
 
 
 /**

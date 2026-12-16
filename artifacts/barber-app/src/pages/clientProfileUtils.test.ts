@@ -1,6 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getPointsForPhone, splitClientAppointments } from "./clientProfileUtils.ts";
+import {
+  duplicatePhoneConfirmationKey,
+  getPointsForPhone,
+  normalizeClientPhone,
+  splitClientAppointments,
+} from "./clientProfileUtils.ts";
+
+test("normalizes phone formatting to digits", () => {
+  assert.equal(normalizeClientPhone("+55 (11) 99999-1234"), "5511999991234");
+});
+
+test("duplicate confirmation is tied to the normalized phone and exact sorted client IDs", () => {
+  assert.equal(
+    duplicatePhoneConfirmationKey("(11) 99999-1234", [9, 3, 9]),
+    duplicatePhoneConfirmationKey("11999991234", [3, 9]),
+  );
+  assert.notEqual(
+    duplicatePhoneConfirmationKey("(11) 99999-1234", [3, 9]),
+    duplicatePhoneConfirmationKey("(11) 98888-1234", [3, 9]),
+  );
+});
 
 test("separates upcoming appointments from history and sorts both lists", () => {
   const now = new Date("2026-12-15T12:00:00.000Z");

@@ -25,7 +25,7 @@
 - [Loyalty point expiry](loyalty-point-expiry.md) — expiry is inactivity-based on the aggregate balance timestamp; 0 disables expiry and legacy configs default to 0.
 - [Mobile WebView navigation](mobile-webview-navigation.md) — keep the phone dashboard WebView mounted and navigate categories with in-page history to avoid reload flashes.
 - [New booking from appointment link](new-booking-from-appointment-link.md) — navigate in the same tab and fall back to the appointment owner when old links omit shopId.
-- [Multiple client appointments](multiple-client-appointments.md) — keep all active appointment tokens and show a chooser so each booking can be managed separately.
+- [Family bookings and shared phone numbers](multiple-client-appointments.md) — family profiles can share one contact phone; warn about duplicates without merging or blocking confirmed family records.
 - [Appointment recovery verification](appointment-recovery-verification.md) — recover only with an existing appointment token plus matching phone; phone alone must never reveal bookings.
 - [Native WebView session handoff](native-webview-session.md) — signed cookies stay native-only; unauthenticated browser previews cannot reproduce authenticated APK rendering.
 - [WebView Stripe billing links](native-webview-session.md) — open only exact HTTPS Stripe billing destinations externally; keep arbitrary links blocked and refresh on return.

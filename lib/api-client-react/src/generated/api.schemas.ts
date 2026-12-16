@@ -100,6 +100,12 @@ export interface ClientInput {
   phone: string;
   email?: string;
   notes?: string;
+  /** IDs of same-phone clients the barber explicitly confirmed before creating another record */
+  confirmedDuplicateClientIds?: number[];
+}
+
+export interface DuplicateClientPhoneError {
+  error: string;
 }
 
 export interface ClientUpdate {
@@ -1003,6 +1009,13 @@ export interface ComboDiscountInput {
 
 export type ListClientsParams = {
 search?: string;
+};
+
+export type FindClientsByPhoneParams = {
+/**
+ * @minLength 1
+ */
+phone: string;
 };
 
 export type ListServicesParams = {

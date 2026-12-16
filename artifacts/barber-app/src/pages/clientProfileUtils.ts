@@ -2,6 +2,18 @@ export type ScheduledClientAppointment = {
   scheduledAt: string;
 };
 
+export function normalizeClientPhone(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+export function duplicatePhoneConfirmationKey(phone: string, clientIds: number[]): string {
+  const normalizedPhone = normalizeClientPhone(phone);
+  const sortedIds = [...new Set(clientIds)].sort((a, b) => a - b);
+  return normalizedPhone && sortedIds.length > 0
+    ? `${normalizedPhone}:${sortedIds.join(",")}`
+    : "";
+}
+
 export function splitClientAppointments<T extends ScheduledClientAppointment>(
   appointments: T[],
   now = new Date(),

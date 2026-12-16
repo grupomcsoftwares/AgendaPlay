@@ -1,6 +1,6 @@
 ---
-name: Multiple client appointments
-description: Public-link behavior when one client has more than one active appointment.
+name: Family bookings and shared phone numbers
+description: Shared-phone behavior for family appointments, profiles, and duplicate-client warnings.
 ---
 
 A responsible account/phone may have multiple active appointments at the same barbershop only for different people, such as the account holder and family members. A normalized client name may have only one active appointment at a time across all dates; release that restriction after completion, cancellation, no-show, or rejected payment. Serialize concurrent creates so two requests cannot reserve the same name together. Returning to the public booking link must not overwrite or hide earlier bookings: keep all active cancel tokens locally, show a chooser when there is more than one, and open the selected token's management page. Opening an individual appointment link should merge that token into the browser's existing list so the public link can recognize it in the same browser later. Cancelling one removes only that token. When booking for another person, preserve that person's explicitly entered name even if the responsible client's phone is reused.
@@ -8,3 +8,9 @@ A responsible account/phone may have multiple active appointments at the same ba
 **Why:** The public barbershop link does not contain an appointment-specific credential, so a separate browser context cannot identify an existing booking from that link alone. Safari private browsing may also reject persistent local storage. A single local-storage token made the second booking replace the first, preventing the client from cancelling or rescheduling the earlier appointment. The returning-client name lookup also used the shared phone number and could replace the second person's name with the responsible client's name. The user also requires preventing overlapping active bookings for the same named person while still allowing distinct family members to be booked under one responsible contact.
 
 **How to apply:** Maintain backward compatibility with the legacy single-token key, mirror the token list in local storage and session storage when available, merge directly opened appointment tokens without replacing the existing list, filter cancelled/completed/rejected appointments from the chooser, preserve direct token links, keep the chooser local to the same browser/device where the bookings were made, and skip responsible-client name synchronization when the booking flow carries an explicit other-person name. Enforce the one-active-booking-per-normalized-name rule server-side and atomically; do not use the shared family phone alone to identify the booked person. Never recover appointments using only the phone number. When a family member needs an editable client profile, keep it distinct from the responsible client's profile and never use that family profile to resolve the responsible client's name.
+
+The barber panel may have multiple client profiles that intentionally use the same normalized phone, such as a responsible adult and family members. Client creation must present matching profiles for review, never merge them automatically, and permit another profile only after explicit confirmation of the exact matching records.
+
+**Why:** Family members often share one contact phone, but each person still needs a distinct appointment and client profile.
+
+**How to apply:** For duplicate checks, compare digits-only phone values within the authenticated shop. Keep family profiles separate and re-check the exact candidate IDs inside the create transaction so a concurrent profile cannot be silently duplicated.

@@ -42,7 +42,9 @@ import type {
   ComboDiscountInput,
   DashboardSummary,
   DuplicateAppointmentError,
+  DuplicateClientPhoneError,
   FinancialSummary,
+  FindClientsByPhoneParams,
   GetAvailabilityParams,
   GetFinancialSummaryParams,
   GetLoyaltyBalanceParams,
@@ -312,7 +314,7 @@ return customFetch<Client>(getCreateClientUrl(),
 
 export const getCreateClientMutationKey = () => ['createClient'] as const;
 
-export const getCreateClientMutationOptions = <TError = ErrorType<unknown>,
+export const getCreateClientMutationOptions = <TError = ErrorType<void | DuplicateClientPhoneError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClient>>, TError,CreateClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createClient>>, TError,CreateClientMutationVariables, TContext> => {
 
@@ -341,13 +343,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreateClientMutationResult = NonNullable<Awaited<ReturnType<typeof createClient>>>
     export type CreateClientMutationBody = BodyType<ClientInput>
-    export type CreateClientMutationError = ErrorType<unknown>
+    export type CreateClientMutationError = ErrorType<void | DuplicateClientPhoneError>
     export type CreateClientMutationVariables = {data: BodyType<ClientInput>}
 
     /**
  * @summary Create a client
  */
-export const useCreateClient = <TError = ErrorType<unknown>,
+export const useCreateClient = <TError = ErrorType<void | DuplicateClientPhoneError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClient>>, TError,CreateClientMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createClient>>,
@@ -357,6 +359,90 @@ export const useCreateClient = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getCreateClientMutationOptions(options));
     }
+
+export const getFindClientsByPhoneUrl = (params: FindClientsByPhoneParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/clients/phone-candidates?${stringifiedParams}` : `/api/clients/phone-candidates`
+}
+
+/**
+ * @summary Find same-shop client records by normalized phone
+ */
+export const findClientsByPhone = async (params: FindClientsByPhoneParams, options?: Parameters<typeof customFetch>[1]): Promise<Client[]> => {
+
+  return customFetch<Client[]>(getFindClientsByPhoneUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getFindClientsByPhoneQueryKey = (params?: FindClientsByPhoneParams,) => {
+    return [
+    `/api/clients/phone-candidates`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getFindClientsByPhoneQueryOptions = <TData = Awaited<ReturnType<typeof findClientsByPhone>>, TError = ErrorType<void>>(params: FindClientsByPhoneParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof findClientsByPhone>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getFindClientsByPhoneQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof findClientsByPhone>>> = ({ signal }) => findClientsByPhone(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof findClientsByPhone>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type FindClientsByPhoneQueryResult = NonNullable<Awaited<ReturnType<typeof findClientsByPhone>>>
+export type FindClientsByPhoneQueryError = ErrorType<void>
+
+
+/**
+ * @summary Find same-shop client records by normalized phone
+ */
+
+export function useFindClientsByPhone<TData = Awaited<ReturnType<typeof findClientsByPhone>>, TError = ErrorType<void>>(
+ params: FindClientsByPhoneParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof findClientsByPhone>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getFindClientsByPhoneQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetClientUrl = (id: number,) => {
 

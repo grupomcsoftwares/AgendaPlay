@@ -90,6 +90,38 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Client"
+        "400":
+          description: Invalid client data or phone
+        "409":
+          description: A matching phone already has a client record that was not confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DuplicateClientPhoneError"
+
+  /clients/phone-candidates:
+    get:
+      operationId: findClientsByPhone
+      tags: [clients]
+      summary: Find same-shop client records by normalized phone
+      parameters:
+        - name: phone
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        "200":
+          description: Matching clients in the authenticated shop
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Client"
+        "400":
+          description: Invalid phone
 
   /clients/{id}:
     get:
@@ -1597,6 +1629,18 @@ components:
         email:
           type: string
         notes:
+          type: string
+        confirmedDuplicateClientIds:
+          type: array
+          description: IDs of same-phone clients the barber explicitly confirmed before creating another record
+          items:
+            type: integer
+
+    DuplicateClientPhoneError:
+      type: object
+      required: [error]
+      properties:
+        error:
           type: string
 
     ClientUpdate:

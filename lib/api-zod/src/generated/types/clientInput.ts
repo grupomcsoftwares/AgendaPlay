@@ -11,4 +11,6 @@ export interface ClientInput {
   phone: string;
   email?: string;
   notes?: string;
+  /** IDs of same-phone clients the barber explicitly confirmed before creating another record */
+  confirmedDuplicateClientIds?: number[];
 }

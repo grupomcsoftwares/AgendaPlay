@@ -1,16 +1,19 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  getFindClientsByPhoneQueryKey,
   getGetClientProfileQueryKey,
   getListAppointmentsQueryKey,
   getListClientsQueryKey,
   getListLoyaltyClientsQueryKey,
   useCreateClient,
   useDeleteClient,
+  useFindClientsByPhone,
   useGetClientProfile,
   useListClients,
   useListLoyaltyClients,
   useUpdateClient,
 } from "@workspace/api-client-react";
+import { ApiError } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, CircleDollarSign, Clock3, Mail, Pencil, Phone, Plus, RefreshCw, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +25,12 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { getPointsForPhone, splitClientAppointments } from "./clientProfileUtils";
+import {
+  duplicatePhoneConfirmationKey,
+  getPointsForPhone,
+  normalizeClientPhone,
+  splitClientAppointments,
+} from "./clientProfileUtils";
 
 function getFamilyBookingResponsibleName(source?: string, registeredByName?: string | null): string {
   return source === "family_booking" ? registeredByName?.trim() ?? "" : "";
@@ -63,6 +71,9 @@ export default function Clients() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [profileClientId, setProfileClientId] = useState<number | null>(null);
   const [editProfileClientId, setEditProfileClientId] = useState<number | null>(null);
+  const [duplicateSearchPhone, setDuplicateSearchPhone] = useState("");
+  const [confirmedDuplicateKey, setConfirmedDuplicateKey] = useState("");
+  const [duplicateConflictMessage, setDuplicateConflictMessage] = useState("");
   const profileQuery = useGetClientProfile(profileClientId ?? 0, {
     query: {
       queryKey: getGetClientProfileQueryKey(profileClientId ?? 0),
@@ -88,6 +99,50 @@ export default function Clients() {
     email: "",
     notes: ""
   });
+  const normalizedCreatePhone = normalizeClientPhone(formData.phone);
+  const isCreateClientFlow = isCreateOpen && editingId === null;
+
+  useEffect(() => {
+    if (!isCreateClientFlow) {
+      setDuplicateSearchPhone("");
+      return;
+    }
+    const timeout = window.setTimeout(() => setDuplicateSearchPhone(normalizedCreatePhone), 350);
+    return () => window.clearTimeout(timeout);
+  }, [isCreateClientFlow, normalizedCreatePhone]);
+
+  const duplicatePhoneQuery = useFindClientsByPhone(
+    { phone: duplicateSearchPhone },
+    {
+      query: {
+        queryKey: getFindClientsByPhoneQueryKey({ phone: duplicateSearchPhone }),
+        enabled: isCreateClientFlow &&
+          normalizedCreatePhone.length > 0 &&
+          duplicateSearchPhone === normalizedCreatePhone,
+      },
+    },
+  );
+  const duplicateCandidates = duplicatePhoneQuery.data ?? [];
+  const duplicateCandidateIds = duplicateCandidates.map((candidate) => candidate.id).sort((a, b) => a - b);
+  const currentDuplicateConfirmationKey = duplicatePhoneConfirmationKey(
+    duplicateSearchPhone,
+    duplicateCandidateIds,
+  );
+  const duplicatePhoneConfirmed = duplicateCandidateIds.length === 0 ||
+    confirmedDuplicateKey === currentDuplicateConfirmationKey;
+  const phoneCheckPending = isCreateClientFlow &&
+    normalizedCreatePhone.length > 0 &&
+    (duplicateSearchPhone !== normalizedCreatePhone ||
+      duplicatePhoneQuery.isLoading ||
+      duplicatePhoneQuery.isFetching ||
+      !duplicatePhoneQuery.data);
+  const phoneCheckFailed = isCreateClientFlow &&
+    normalizedCreatePhone.length > 0 &&
+    duplicateSearchPhone === normalizedCreatePhone &&
+    duplicatePhoneQuery.isError;
+  const duplicateConfirmationRequired = isCreateClientFlow &&
+    duplicateCandidateIds.length > 0 &&
+    !duplicatePhoneConfirmed;
 
   const resetForm = () => {
     setFormData({ firstName: "", lastName: "", phone: "", email: "", notes: "" });
@@ -144,15 +199,44 @@ export default function Clients() {
       );
     } else {
       createClient.mutate(
-        { data: payload },
+        {
+          data: {
+            ...payload,
+            confirmedDuplicateClientIds: duplicatePhoneConfirmed ? duplicateCandidateIds : [],
+          },
+        },
         {
           onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: getListClientsQueryKey() });
             queryClient.invalidateQueries({ queryKey: getListLoyaltyClientsQueryKey() });
+            setDuplicateConflictMessage("");
+            setConfirmedDuplicateKey("");
             setIsCreateOpen(false);
             resetForm();
             toast({ title: "Cliente criado" });
-          }
+          },
+          onError: (error) => {
+            if (error instanceof ApiError && error.status === 409) {
+              setDuplicateConflictMessage(
+                "Outro cadastro com esse telefone apareceu enquanto você preenchia. Confira os resultados e confirme novamente.",
+              );
+              setConfirmedDuplicateKey("");
+              void queryClient.invalidateQueries({
+                queryKey: getFindClientsByPhoneQueryKey({ phone: normalizedCreatePhone }),
+              });
+              toast({
+                title: "Telefone já cadastrado",
+                description: "Confira o cadastro existente antes de continuar.",
+                variant: "destructive",
+              });
+              return;
+            }
+            toast({
+              title: "Não foi possível criar o cliente",
+              description: error instanceof Error ? error.message : "Tente novamente.",
+              variant: "destructive",
+            });
+          },
         }
       );
     }
@@ -170,6 +254,14 @@ export default function Clients() {
         }
       );
     }
+  };
+
+  const openExistingClient = (client: NonNullable<typeof clients>[number]) => {
+    setIsCreateOpen(false);
+    resetForm();
+    setDuplicateConflictMessage("");
+    setConfirmedDuplicateKey("");
+    setProfileClientId(client.id);
   };
 
   return (
@@ -221,10 +313,87 @@ export default function Clients() {
                 <Input 
                   id="phone" 
                   value={formData.phone} 
-                  onChange={e => setFormData({...formData, phone: e.target.value})} 
+                  onChange={e => {
+                    setFormData({ ...formData, phone: e.target.value });
+                    setConfirmedDuplicateKey("");
+                    setDuplicateConflictMessage("");
+                  }}
                   placeholder="(00) 00000-0000"
                 />
               </div>
+              {isCreateClientFlow && normalizedCreatePhone.length > 0 && (
+                <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3" aria-live="polite">
+                  {duplicateConflictMessage && (
+                    <p className="text-sm text-destructive" role="alert">{duplicateConflictMessage}</p>
+                  )}
+                  {phoneCheckPending && (
+                    <p className="text-sm text-muted-foreground">Verificando cadastros com esse telefone…</p>
+                  )}
+                  {phoneCheckFailed && (
+                    <div className="space-y-2">
+                      <p className="text-sm text-destructive" role="alert">
+                        Não foi possível verificar se o telefone já está cadastrado. Para evitar duplicidade, tente novamente antes de salvar.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void duplicatePhoneQuery.refetch()}
+                      >
+                        <RefreshCw className="mr-2 h-4 w-4" /> Tentar novamente
+                      </Button>
+                    </div>
+                  )}
+                  {!phoneCheckPending && !phoneCheckFailed && duplicateCandidates.length > 0 && (
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium">
+                        Já existem cadastros com esse telefone. Abra um cadastro existente ou confirme que deseja criar outro.
+                      </p>
+                      <div className="space-y-2">
+                        {duplicateCandidates.map((candidate) => (
+                          <div
+                            key={candidate.id}
+                            className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-medium">{candidate.name}</p>
+                              <p className="text-xs text-muted-foreground">{candidate.phone}</p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-2">
+                              {candidate.registrationSource === "family_booking" && (
+                                <Badge variant="secondary">Familiar</Badge>
+                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={duplicatePhoneQuery.isFetching}
+                                onClick={() => openExistingClient(candidate)}
+                              >
+                                Abrir cadastro
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Os cadastros não serão mesclados. Se o telefone for compartilhado pela família, você pode continuar com um novo perfil.
+                      </p>
+                      <Button
+                        type="button"
+                        variant={duplicatePhoneConfirmed ? "secondary" : "outline"}
+                        size="sm"
+                        disabled={duplicatePhoneQuery.isFetching}
+                        onClick={() => setConfirmedDuplicateKey(
+                          duplicatePhoneConfirmed ? "" : currentDuplicateConfirmationKey,
+                        )}
+                      >
+                        {duplicatePhoneConfirmed ? "Cancelar confirmação" : "Continuar com novo cadastro"}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input 
@@ -247,8 +416,19 @@ export default function Clients() {
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
-              <Button onClick={handleSave} disabled={!formData.firstName.trim() || !formData.phone || createClient.isPending || updateClient.isPending}>
-                Salvar
+              <Button
+                onClick={handleSave}
+                disabled={
+                  !formData.firstName.trim() ||
+                  !normalizedCreatePhone ||
+                  createClient.isPending ||
+                  updateClient.isPending ||
+                  phoneCheckPending ||
+                  phoneCheckFailed ||
+                  duplicateConfirmationRequired
+                }
+              >
+                {editingId ? "Salvar" : "Criar Cliente"}
               </Button>
             </DialogFooter>
           </DialogContent>
