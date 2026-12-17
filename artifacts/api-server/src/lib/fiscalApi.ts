@@ -28,13 +28,14 @@ export type FiscalBusinessSettings = {
   simpleNationalTaxRule: number | null;
   specialTaxRegime: number;
   dpsSeries: string;
+  firstProductionDpsNumber: number;
   nationalTaxCode: string;
   serviceDescription: string;
   issTaxable: number;
   issWithheld: boolean;
   issRate: string | null;
   estimatedTaxes: FiscalEstimatedTaxes | null;
-  environment: string;
+  environment: FiscalEnvironment;
 };
 
 export type FiscalProviderNote = {
@@ -47,10 +48,19 @@ export type FiscalProviderNote = {
   autorizada_em?: string | null;
 };
 
-function apiKey(): string {
-  const key = process.env.FISCALAPI_API_KEY?.trim();
+type FiscalEnvironment = "producao" | "homologacao";
+
+function apiKey(environment: FiscalEnvironment = "producao"): string {
+  const variable = environment === "homologacao" ? "FISCALAPI_TEST_API_KEY" : "FISCALAPI_API_KEY";
+  const key = process.env[variable]?.trim();
   if (!key) {
-    throw new FiscalApiError("A integração fiscal ainda não está configurada.", 503, "FISCALAPI_NOT_CONFIGURED");
+    throw new FiscalApiError(
+      environment === "homologacao"
+        ? "A chave de homologação da FiscalAPI ainda não está configurada."
+        : "A chave de produção da FiscalAPI ainda não está configurada.",
+      503,
+      environment === "homologacao" ? "FISCALAPI_TEST_KEY_NOT_CONFIGURED" : "FISCALAPI_KEY_NOT_CONFIGURED",
+    );
   }
   return key;
 }
@@ -71,9 +81,13 @@ async function readProblem(response: Response): Promise<FiscalApiError> {
   return new FiscalApiError(message.slice(0, 500), response.status, code);
 }
 
-async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function requestJson<T>(
+  path: string,
+  init: RequestInit = {},
+  environment: FiscalEnvironment = "producao",
+): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("X-API-Key", apiKey());
+  headers.set("X-API-Key", apiKey(environment));
   if (init.body !== undefined && !(init.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
@@ -98,7 +112,7 @@ export async function checkFiscalMunicipality(code: string): Promise<{
   uf: string;
   padrao_nacional: boolean | null;
 }> {
-  return requestJson(`/municipios/${encodeURIComponent(code)}`);
+  return requestJson(`/municipios/${encodeURIComponent(code)}`, {}, "homologacao");
 }
 
 export async function uploadFiscalCertificate(input: {
@@ -139,6 +153,7 @@ export async function createFiscalCompany(settings: FiscalBusinessSettings): Pro
       ...(settings.municipalRegistration ? { im: settings.municipalRegistration } : {}),
       regime,
       serie: settings.dpsSeries,
+      primeiro_ndps_producao: settings.firstProductionDpsNumber,
       auth_modo: "certificado",
     }),
   });
@@ -158,7 +173,7 @@ function saoPauloDate(date: Date): string {
 export function buildFiscalInvoicePayload(
   settings: FiscalBusinessSettings,
   appointment: {
-    id: number;
+    reference: string;
     serviceName: string;
     servicePrice: string;
     completedAt: Date;
@@ -202,7 +217,7 @@ export function buildFiscalInvoicePayload(
   return {
     empresa_id: companyId,
     ambiente: settings.environment,
-    referencia: `agendaplay-${appointment.id}`,
+    referencia: appointment.reference,
     ...(settings.simpleNationalOption === 2
       ? { preset: "simples_servico" }
       : {}),
@@ -221,16 +236,16 @@ export async function issueFiscalInvoice(payload: ReturnType<typeof buildFiscalI
     method: "POST",
     headers: { "Idempotency-Key": payload.referencia },
     body: JSON.stringify(payload),
-  });
+  }, payload.ambiente);
 }
 
-export async function getFiscalInvoice(providerNoteId: string): Promise<FiscalProviderNote> {
-  return requestJson(`/notas/${encodeURIComponent(providerNoteId)}`);
+export async function getFiscalInvoice(providerNoteId: string, environment: FiscalEnvironment): Promise<FiscalProviderNote> {
+  return requestJson(`/notas/${encodeURIComponent(providerNoteId)}`, {}, environment);
 }
 
-export async function getFiscalInvoicePdf(providerNoteId: string): Promise<Response> {
+export async function getFiscalInvoicePdf(providerNoteId: string, environment: FiscalEnvironment): Promise<Response> {
   const response = await fetch(`${API_BASE}/notas/${encodeURIComponent(providerNoteId)}/pdf`, {
-    headers: { "X-API-Key": apiKey() },
+    headers: { "X-API-Key": apiKey(environment) },
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw await readProblem(response);

@@ -28,6 +28,8 @@ export interface FiscalSettingsInput {
   specialTaxRegime: number;
   /** @pattern ^\d{5}$ */
   dpsSeries: string;
+  /** @minimum 1 */
+  firstProductionDpsNumber: number;
   /** @pattern ^[\d.]{6,8}$ */
   nationalTaxCode: string;
   /** @maxLength 1500 */

@@ -1029,6 +1029,7 @@ export interface FiscalSettings {
   simpleNationalTaxRule?: number | null;
   specialTaxRegime: number;
   dpsSeries: string;
+  firstProductionDpsNumber: number;
   nationalTaxCode: string;
   serviceDescription: string;
   issTaxable: number;
@@ -1101,6 +1102,8 @@ export interface FiscalSettingsInput {
   specialTaxRegime: number;
   /** @pattern ^\d{5}$ */
   dpsSeries: string;
+  /** @minimum 1 */
+  firstProductionDpsNumber: number;
   /** @pattern ^[\d.]{6,8}$ */
   nationalTaxCode: string;
   /** @maxLength 1500 */
@@ -1164,7 +1167,13 @@ export const FiscalInvoiceStatus = {
 export interface FiscalInvoice {
   id: number;
   userId: string;
-  appointmentId: number;
+  /** @nullable */
+  appointmentId?: number | null;
+  /** @nullable */
+  queueEntryId?: number | null;
+  serviceName: string;
+  servicePrice: string;
+  completedAt: string;
   reference: string;
   /** @nullable */
   providerNoteId?: string | null;

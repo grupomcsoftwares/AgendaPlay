@@ -26,6 +26,7 @@ type FiscalSettings = {
   simpleNationalTaxRule: number | null;
   specialTaxRegime: number;
   dpsSeries: string;
+  firstProductionDpsNumber: number;
   nationalTaxCode: string;
   serviceDescription: string;
   issTaxable: number;
@@ -44,11 +45,16 @@ type FiscalSettings = {
 
 type FiscalInvoice = {
   id: number;
-  appointmentId: number;
+  appointmentId: number | null;
+  queueEntryId: number | null;
+  serviceName: string;
+  servicePrice: string;
+  providerNoteId: string | null;
   status: string;
   environment: string;
   invoiceNumber: string | null;
   errorMessage: string | null;
+  completedAt: string;
   createdAt: string;
 };
 
@@ -61,6 +67,7 @@ type FiscalForm = {
   simpleNationalTaxRule: string;
   specialTaxRegime: string;
   dpsSeries: string;
+  firstProductionDpsNumber: string;
   nationalTaxCode: string;
   serviceDescription: string;
   issTaxable: string;
@@ -81,6 +88,7 @@ const blankForm: FiscalForm = {
   simpleNationalTaxRule: "1",
   specialTaxRegime: "0",
   dpsSeries: "00001",
+  firstProductionDpsNumber: "1",
   nationalTaxCode: "",
   serviceDescription: "Serviço de barbearia",
   issTaxable: "1",
@@ -178,6 +186,7 @@ export function FiscalSettingsCard() {
       simpleNationalTaxRule: String(fiscal.simpleNationalTaxRule ?? 1),
       specialTaxRegime: String(fiscal.specialTaxRegime),
       dpsSeries: fiscal.dpsSeries,
+      firstProductionDpsNumber: String(fiscal.firstProductionDpsNumber),
       nationalTaxCode: fiscal.nationalTaxCode,
       serviceDescription: fiscal.serviceDescription,
       issTaxable: String(fiscal.issTaxable),
@@ -229,6 +238,7 @@ export function FiscalSettingsCard() {
           simpleNationalTaxRule: form.simpleNationalOption === "3" ? Number(form.simpleNationalTaxRule) : null,
           specialTaxRegime: Number(form.specialTaxRegime),
           dpsSeries: form.dpsSeries,
+          firstProductionDpsNumber: Number(form.firstProductionDpsNumber),
           nationalTaxCode: form.nationalTaxCode,
           serviceDescription: form.serviceDescription,
           issTaxable: Number(form.issTaxable),
@@ -261,8 +271,8 @@ export function FiscalSettingsCard() {
   }, "Consulta de cobertura concluída");
 
   const uploadCertificate = async () => {
-    if (!certificateFile || !certificatePassword) {
-      toast({ title: "Selecione o certificado e informe a senha.", variant: "destructive" });
+    if (!certificateFile) {
+      toast({ title: "Selecione o arquivo do certificado.", variant: "destructive" });
       return;
     }
     if (certificateFile.size > 100 * 1024) {
@@ -310,8 +320,8 @@ export function FiscalSettingsCard() {
       : "Emissão fiscal desativada");
   };
 
-  const retryInvoice = (appointmentId: number) => runAction(`retry-${appointmentId}`, () =>
-    postJson<FiscalInvoice>(`/api/fiscal/appointments/${appointmentId}/issue`, {}),
+  const retryInvoice = (invoiceId: number) => runAction(`retry-${invoiceId}`, () =>
+    postJson<FiscalInvoice>(`/api/fiscal/invoices/${invoiceId}/retry`, {}),
   "Nova tentativa de emissão enviada");
 
   const downloadPdf = async (invoiceId: number) => {
@@ -357,16 +367,19 @@ export function FiscalSettingsCard() {
         ) : (
           <>
             <div className="rounded-md border border-amber-500/25 bg-amber-500/5 p-3 text-xs leading-relaxed text-muted-foreground">
-              A FiscalAPI cobra por NFS-e autorizada em produção, conforme o plano contratado. Informe os códigos e valores fiscais confirmados pelo contador. O certificado A1 e a senha são enviados diretamente ao provedor, não ficam salvos no AgendaPlay. A cobertura depende do município e do regime tributário.
+              A FiscalAPI cobra por NFS-e autorizada em produção, conforme o plano contratado. Informe os códigos e valores fiscais confirmados pelo contador. O certificado A1 e a senha são enviados diretamente ao provedor, não ficam salvos no AgendaPlay. A cobertura depende do município e do regime tributário. Se já emitiu notas em outro sistema, confirme com o contador a série e o próximo número de DPS antes de cadastrar. Como o cadastro de clientes não possui CPF/CNPJ, o tomador será enviado como não identificado; confirme se isso é permitido no seu município.
             </div>
+            <p className="text-xs text-muted-foreground">
+              Para conectar a conta do provedor, configure as chaves de produção e homologação da FiscalAPI nos Segredos do Replit. Não cole essas chaves nem a senha do certificado nesta tela de conversa.
+            </p>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Field label="CNPJ do emissor"><Input value={form.cnpj} onChange={(event) => update({ cnpj: event.target.value })} disabled={configIsLocked} inputMode="numeric" placeholder="00.000.000/0000-00" /></Field>
               <Field label="Razão social"><Input value={form.legalName} onChange={(event) => update({ legalName: event.target.value })} disabled={configIsLocked} /></Field>
               <Field label="Código IBGE do município"><Input value={form.municipalityCodeIbge} onChange={(event) => update({ municipalityCodeIbge: event.target.value.replace(/\D/g, "").slice(0, 7) })} disabled={configIsLocked} inputMode="numeric" placeholder="7 dígitos" /></Field>
               <Field label="Inscrição municipal (se exigida)"><Input value={form.municipalRegistration} onChange={(event) => update({ municipalRegistration: event.target.value })} disabled={configIsLocked} /></Field>
-              <Field label="Regime no Simples Nacional">
-                <Select value={form.simpleNationalOption} onValueChange={(value) => update({ simpleNationalOption: value })} disabled={configIsLocked}>
+              <Field label="Regime tributário">
+                <Select value={form.simpleNationalOption} onValueChange={(value) => update({ simpleNationalOption: value, ...(value === "2" ? { issWithheld: false, issTaxable: "1" } : {}) })} disabled={configIsLocked}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="2">MEI</SelectItem>
@@ -392,20 +405,28 @@ export function FiscalSettingsCard() {
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="0">Nenhum</SelectItem>
+                    <SelectItem value="1">Ato cooperado</SelectItem>
+                    <SelectItem value="2">Estimativa</SelectItem>
+                    <SelectItem value="3">Microempresa municipal</SelectItem>
+                    <SelectItem value="4">Notário ou registrador</SelectItem>
                     <SelectItem value="5">Profissional autônomo</SelectItem>
+                    <SelectItem value="6">Sociedade de profissionais</SelectItem>
                     <SelectItem value="9">Outro (confirmar com contador)</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
               <Field label="Série da DPS (5 dígitos)"><Input value={form.dpsSeries} onChange={(event) => update({ dpsSeries: event.target.value.replace(/\D/g, "").slice(0, 5) })} disabled={configIsLocked} inputMode="numeric" /></Field>
+              <Field label="Próximo número de DPS em produção"><Input value={form.firstProductionDpsNumber} onChange={(event) => update({ firstProductionDpsNumber: event.target.value.replace(/\D/g, "").slice(0, 9) })} disabled={configIsLocked} inputMode="numeric" /></Field>
               <Field label="Código nacional do serviço"><Input value={form.nationalTaxCode} onChange={(event) => update({ nationalTaxCode: event.target.value.replace(/[^\d.]/g, "").slice(0, 8) })} placeholder="Confirme com seu contador" inputMode="numeric" /></Field>
               <Field label="Descrição fiscal do serviço"><Input value={form.serviceDescription} onChange={(event) => update({ serviceDescription: event.target.value })} /></Field>
-              <Field label="Tratamento do ISS">
-                <Select value={form.issTaxable} onValueChange={(value) => update({ issTaxable: value })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="1">Tributável</SelectItem><SelectItem value="4">Não incidência</SelectItem></SelectContent>
-                </Select>
-              </Field>
+              {form.simpleNationalOption !== "2" && (
+                <Field label="Tratamento do ISS">
+                  <Select value={form.issTaxable} onValueChange={(value) => update({ issTaxable: value })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="1">Tributável</SelectItem><SelectItem value="4">Não incidência</SelectItem></SelectContent>
+                  </Select>
+                </Field>
+              )}
               {form.simpleNationalOption !== "2" && (
                 <Field label="Alíquota de ISS (%)"><Input value={form.issRate} onChange={(event) => update({ issRate: event.target.value })} placeholder="Informe se aplicável" inputMode="decimal" /></Field>
               )}
@@ -425,11 +446,13 @@ export function FiscalSettingsCard() {
             )}
 
             <div className="flex flex-wrap items-center gap-4 border-t border-border pt-4">
-              <label className="flex items-center gap-2 text-sm">
-                <Switch checked={form.issWithheld} onCheckedChange={(checked) => update({ issWithheld: checked })} />
-                ISS retido pelo tomador
-              </label>
-              {form.issWithheld && form.simpleNationalOption !== "2" && (
+              {form.simpleNationalOption !== "2" && (
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch checked={form.issWithheld} onCheckedChange={(checked) => update({ issWithheld: checked })} />
+                  ISS retido pelo tomador
+                </label>
+              )}
+              {form.issWithheld && (
                 <span className="text-xs text-muted-foreground">Confirme com o contador se o serviço deve ser emitido com retenção.</span>
               )}
               <Button size="sm" onClick={saveSettings} disabled={busyAction !== null || !hasInvoiceTaxProfile}>
@@ -460,7 +483,7 @@ export function FiscalSettingsCard() {
                 </p>
                 <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                   <Input type="file" accept=".pfx,.p12,application/x-pkcs12" onChange={(event) => setCertificateFile(event.target.files?.[0] ?? null)} aria-label="Arquivo do certificado A1" />
-                  <Input type="password" autoComplete="new-password" value={certificatePassword} onChange={(event) => setCertificatePassword(event.target.value)} placeholder="Senha do certificado" aria-label="Senha do certificado" />
+                  <Input type="password" autoComplete="new-password" value={certificatePassword} onChange={(event) => setCertificatePassword(event.target.value)} placeholder="Senha (se houver)" aria-label="Senha do certificado (se houver)" />
                   <Button size="sm" variant="outline" onClick={() => void uploadCertificate()} disabled={!fiscal || busyAction !== null}>
                     {busyAction === "certificate" ? "Enviando…" : "Enviar A1"}
                   </Button>
@@ -475,9 +498,12 @@ export function FiscalSettingsCard() {
               <Button size="sm" variant="outline" onClick={() => void activate("homologacao", true)} disabled={!fiscal?.providerCompanyId || !hasInvoiceTaxProfile || busyAction !== null}>
                 Ativar homologação
               </Button>
-              <Button size="sm" onClick={() => void activate("producao", true)} disabled={!fiscal?.providerCompanyId || !hasInvoiceTaxProfile || busyAction !== null}>
+              <Button size="sm" onClick={() => void activate("producao", true)} disabled={!fiscal?.providerCompanyId || !fiscal.homologationVerified || !hasInvoiceTaxProfile || busyAction !== null}>
                 Ativar produção
               </Button>
+              {fiscal?.providerCompanyId && !fiscal.homologationVerified && (
+                <span className="text-xs text-muted-foreground">Autorize uma nota de teste em homologação antes da produção.</span>
+              )}
               {fiscal?.enabled && (
                 <Button size="sm" variant="destructive" onClick={() => void activate(fiscal.environment, false)} disabled={busyAction !== null}>
                   Desativar emissão
@@ -507,16 +533,21 @@ export function FiscalSettingsCard() {
                   {invoicesQuery.data.map((invoice) => (
                     <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-xs">
                       <div>
-                        <span className="font-medium">Agendamento #{invoice.appointmentId}</span>
+                        <span className="font-medium">
+                          {invoice.appointmentId !== null
+                            ? `Agendamento #${invoice.appointmentId}`
+                            : `Atendimento avulso #${invoice.queueEntryId}`}
+                        </span>
+                        <span className="ml-2 text-muted-foreground">{invoice.serviceName} · R$ {Number(invoice.servicePrice).toFixed(2)}</span>
                         <span className="ml-2 text-muted-foreground">{invoiceStatus(invoice.status)}</span>
                         {invoice.invoiceNumber && <span className="ml-2 text-muted-foreground">Nº {invoice.invoiceNumber}</span>}
                         {invoice.environment === "homologacao" && <span className="ml-2 text-amber-400">Teste sem validade fiscal</span>}
                         {invoice.errorMessage && <p className="mt-1 text-destructive">{invoice.errorMessage}</p>}
                       </div>
                       <div className="flex gap-1">
-                        {invoice.status === "rejected" && (
-                          <Button size="sm" variant="outline" className="h-7" onClick={() => void retryInvoice(invoice.appointmentId)} disabled={busyAction !== null}>
-                            {busyAction === `retry-${invoice.appointmentId}` ? "Enviando…" : "Tentar novamente"}
+                      {(invoice.status === "rejected" || invoice.status === "queued" && !invoice.providerNoteId) && (
+                          <Button size="sm" variant="outline" className="h-7" onClick={() => void retryInvoice(invoice.id)} disabled={busyAction !== null}>
+                            {busyAction === `retry-${invoice.id}` ? "Enviando…" : "Tentar novamente"}
                           </Button>
                         )}
                         {invoice.status === "authorized" && invoice.environment === "producao" && (

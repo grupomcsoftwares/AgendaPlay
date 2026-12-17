@@ -5465,6 +5465,154 @@ export const useIssueAppointmentFiscalInvoice = <TError = ErrorType<unknown>,
       return useMutation(getIssueAppointmentFiscalInvoiceMutationOptions(options));
     }
 
+export const getIssueWalkInFiscalInvoiceUrl = (id: number,) => {
+
+
+
+
+  return `/api/fiscal/queue/${id}/issue`
+}
+
+/**
+ * @summary Issue or retry the invoice for a completed walk-in
+ */
+export const issueWalkInFiscalInvoice = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<FiscalInvoice> => {
+
+  return customFetch<FiscalInvoice>(getIssueWalkInFiscalInvoiceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getIssueWalkInFiscalInvoiceMutationKey = () => ['issueWalkInFiscalInvoice'] as const;
+
+export const getIssueWalkInFiscalInvoiceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueWalkInFiscalInvoice>>, TError,IssueWalkInFiscalInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof issueWalkInFiscalInvoice>>, TError,IssueWalkInFiscalInvoiceMutationVariables, TContext> => {
+
+const mutationKey = getIssueWalkInFiscalInvoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof issueWalkInFiscalInvoice>>, IssueWalkInFiscalInvoiceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  issueWalkInFiscalInvoice(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IssueWalkInFiscalInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof issueWalkInFiscalInvoice>>>
+
+    export type IssueWalkInFiscalInvoiceMutationError = ErrorType<unknown>
+    export type IssueWalkInFiscalInvoiceMutationVariables = {id: number}
+
+    /**
+ * @summary Issue or retry the invoice for a completed walk-in
+ */
+export const useIssueWalkInFiscalInvoice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueWalkInFiscalInvoice>>, TError,IssueWalkInFiscalInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof issueWalkInFiscalInvoice>>,
+        TError,
+        IssueWalkInFiscalInvoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getIssueWalkInFiscalInvoiceMutationOptions(options));
+    }
+
+export const getRetryFiscalInvoiceUrl = (id: number,) => {
+
+
+
+
+  return `/api/fiscal/invoices/${id}/retry`
+}
+
+/**
+ * @summary Retry a rejected fiscal invoice from its saved service snapshot
+ */
+export const retryFiscalInvoice = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<FiscalInvoice> => {
+
+  return customFetch<FiscalInvoice>(getRetryFiscalInvoiceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetryFiscalInvoiceMutationKey = () => ['retryFiscalInvoice'] as const;
+
+export const getRetryFiscalInvoiceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFiscalInvoice>>, TError,RetryFiscalInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retryFiscalInvoice>>, TError,RetryFiscalInvoiceMutationVariables, TContext> => {
+
+const mutationKey = getRetryFiscalInvoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retryFiscalInvoice>>, RetryFiscalInvoiceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  retryFiscalInvoice(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetryFiscalInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof retryFiscalInvoice>>>
+
+    export type RetryFiscalInvoiceMutationError = ErrorType<unknown>
+    export type RetryFiscalInvoiceMutationVariables = {id: number}
+
+    /**
+ * @summary Retry a rejected fiscal invoice from its saved service snapshot
+ */
+export const useRetryFiscalInvoice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retryFiscalInvoice>>, TError,RetryFiscalInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retryFiscalInvoice>>,
+        TError,
+        RetryFiscalInvoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRetryFiscalInvoiceMutationOptions(options));
+    }
+
 export const getGetFiscalInvoicePdfUrl = (id: number,) => {
 
 

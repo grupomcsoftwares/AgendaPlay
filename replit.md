@@ -1,6 +1,6 @@
-# [Project name]
+# AgendaPlay
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+AgendaPlay helps barbershops manage bookings, walk-in queues, clients, payments, and customer loyalty.
 
 ## Run & Operate
 
@@ -25,15 +25,23 @@ _Replace the heading above with the project's name, and this line with one sente
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/barber-app` — barber management web app.
+- `artifacts/agenda-tv` — Expo app for the live queue and mobile use.
+- `artifacts/api-server` — authenticated API routes and service integrations.
+- `lib/db/src/schema` — PostgreSQL schema source of truth.
+- `lib/api-spec/openapi.yaml` — API contracts used to generate clients and schemas.
+- `artifacts/api-server/src/lib/fiscalApi.ts` — FiscalAPI NFS-e provider integration.
+- `artifacts/barber-app/src/components/FiscalSettingsCard.tsx` — per-shop fiscal setup and invoice history.
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- NFS-e uses a separate FiscalAPI company for each shop account; the A1 certificate and its password are relayed to FiscalAPI and are not stored in AgendaPlay.
+- Fiscal invoice references are stable per appointment or walk-in queue entry to prevent duplicate issuance when completion requests retry.
+- Production NFS-e stays disabled until the shop completes homologation and explicitly activates production.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+AgendaPlay includes online appointments, barber queues, client management, loyalty points, and per-shop NFS-e configuration with automatic invoice requests after appointment or walk-in completion.
 
 ## User preferences
 
@@ -41,7 +49,9 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Configure `FISCALAPI_TEST_API_KEY` and `FISCALAPI_API_KEY` through Replit Secrets before using FiscalAPI. The test key handles municipality checks and homologation; the production key is needed for company and certificate setup and production invoices.
+- Use accountant-confirmed tax codes, rates, DPS series, and next production number. The current client profile has no CPF/CNPJ, so NFS-e takers are sent as unidentified; verify local rules before enabling production.
+- After adding DB schema, try the normal development push first. If Drizzle stops for an interactive named-schema conflict, use additive development SQL only; never force-push unrelated schema drift.
 
 ## Pointers
 

@@ -11,24 +11,25 @@ const baseSettings = {
   simpleNationalTaxRule: null,
   specialTaxRegime: 0,
   dpsSeries: "00001",
+  firstProductionDpsNumber: 1,
   nationalTaxCode: "010701",
   serviceDescription: "Serviço de barbearia",
   issTaxable: 1,
   issWithheld: false,
   issRate: null,
   estimatedTaxes: null,
-  environment: "homologacao",
+  environment: "homologacao" as const,
 };
 
 test("builds a test invoice with a stable appointment reference and no customer document", () => {
   const payload = buildFiscalInvoicePayload(baseSettings, {
-    id: 42,
+    reference: "agendaplay-a-42",
     serviceName: "Corte",
     servicePrice: "35.00",
     completedAt: new Date("2026-12-17T02:30:00.000Z"),
   }, "company-1");
 
-  assert.equal(payload.referencia, "agendaplay-42");
+  assert.equal(payload.referencia, "agendaplay-a-42");
   assert.equal(payload.empresa_id, "company-1");
   assert.equal(payload.ambiente, "homologacao");
   assert.equal(payload.competencia, "2026-12-16");
@@ -45,7 +46,7 @@ test("uses the declared Simples tax percent and only sends ISS rate when require
     simpleNationalTaxRule: 1,
     estimatedTaxes: { simpleApproxPercent: "6.00" },
   }, {
-    id: 7,
+    reference: "agendaplay-a-7",
     serviceName: "Barba",
     servicePrice: "20",
     completedAt: new Date("2026-12-17T15:00:00.000Z"),
@@ -57,7 +58,7 @@ test("uses the declared Simples tax percent and only sends ISS rate when require
 
 test("rejects zero-priced services instead of emitting a zero-value fiscal document", () => {
   assert.throws(() => buildFiscalInvoicePayload(baseSettings, {
-    id: 9,
+    reference: "agendaplay-a-9",
     serviceName: "Cortesia",
     servicePrice: "0",
     completedAt: new Date(),

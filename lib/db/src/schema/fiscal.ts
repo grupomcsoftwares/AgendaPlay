@@ -30,6 +30,7 @@ export const fiscalSettingsTable = pgTable(
     simpleNationalTaxRule: integer("simple_national_tax_rule"),
     specialTaxRegime: integer("special_tax_regime").notNull().default(0),
     dpsSeries: text("dps_series").notNull(),
+    firstProductionDpsNumber: integer("first_production_dps_number").notNull().default(1),
     nationalTaxCode: text("national_tax_code").notNull(),
     serviceDescription: text("service_description").notNull(),
     issTaxable: integer("iss_taxable").notNull().default(1),
@@ -55,7 +56,11 @@ export const fiscalInvoicesTable = pgTable(
   {
     id: serial("id").primaryKey(),
     userId: text("user_id").notNull(),
-    appointmentId: integer("appointment_id").notNull(),
+    appointmentId: integer("appointment_id"),
+    queueEntryId: integer("queue_entry_id"),
+    serviceName: text("service_name").notNull(),
+    servicePrice: numeric("service_price", { precision: 10, scale: 2 }).notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }).notNull(),
     reference: text("reference").notNull(),
     providerNoteId: text("provider_note_id"),
     environment: text("environment").notNull(),
@@ -70,6 +75,7 @@ export const fiscalInvoicesTable = pgTable(
   },
   (table) => [
     uniqueIndex("fiscal_invoices_appointment_id_unique").on(table.appointmentId),
+    uniqueIndex("fiscal_invoices_queue_entry_id_unique").on(table.queueEntryId),
     uniqueIndex("fiscal_invoices_user_reference_unique").on(table.userId, table.reference),
     uniqueIndex("fiscal_invoices_provider_note_id_unique").on(table.providerNoteId),
   ],

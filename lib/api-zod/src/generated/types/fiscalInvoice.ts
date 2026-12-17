@@ -10,7 +10,13 @@ import type { FiscalInvoiceStatus } from './fiscalInvoiceStatus';
 export interface FiscalInvoice {
   id: number;
   userId: string;
-  appointmentId: number;
+  /** @nullable */
+  appointmentId?: number | null;
+  /** @nullable */
+  queueEntryId?: number | null;
+  serviceName: string;
+  servicePrice: string;
+  completedAt: Date;
   reference: string;
   /** @nullable */
   providerNoteId?: string | null;

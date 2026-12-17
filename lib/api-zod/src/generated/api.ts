@@ -2158,6 +2158,7 @@ export const GetFiscalSettingsResponse = zod.union([zod.object({
   "simpleNationalTaxRule": zod.number().int().nullish(),
   "specialTaxRegime": zod.number().int(),
   "dpsSeries": zod.string(),
+  "firstProductionDpsNumber": zod.number().int(),
   "nationalTaxCode": zod.string(),
   "serviceDescription": zod.string(),
   "issTaxable": zod.number().int(),
@@ -2193,6 +2194,7 @@ export const saveFiscalSettingsBodySpecialTaxRegimeMin = 0;
 export const saveFiscalSettingsBodySpecialTaxRegimeMax = 9;
 
 export const saveFiscalSettingsBodyDpsSeriesRegExp = new RegExp('^\\d{5}$');
+
 export const saveFiscalSettingsBodyNationalTaxCodeRegExp = new RegExp('^[\\d.]{6,8}$');
 export const saveFiscalSettingsBodyServiceDescriptionMax = 1500;
 
@@ -2207,6 +2209,7 @@ export const SaveFiscalSettingsBody = zod.object({
   "simpleNationalTaxRule": zod.union([zod.literal(1),zod.literal(2),zod.literal(3),zod.literal(null)]).nullish(),
   "specialTaxRegime": zod.number().int().min(saveFiscalSettingsBodySpecialTaxRegimeMin).max(saveFiscalSettingsBodySpecialTaxRegimeMax),
   "dpsSeries": zod.string().regex(saveFiscalSettingsBodyDpsSeriesRegExp),
+  "firstProductionDpsNumber": zod.number().int().min(1),
   "nationalTaxCode": zod.string().regex(saveFiscalSettingsBodyNationalTaxCodeRegExp),
   "serviceDescription": zod.string().max(saveFiscalSettingsBodyServiceDescriptionMax),
   "issTaxable": zod.union([zod.literal(1),zod.literal(4)]),
@@ -2231,6 +2234,7 @@ export const SaveFiscalSettingsResponse = zod.object({
   "simpleNationalTaxRule": zod.number().int().nullish(),
   "specialTaxRegime": zod.number().int(),
   "dpsSeries": zod.string(),
+  "firstProductionDpsNumber": zod.number().int(),
   "nationalTaxCode": zod.string(),
   "serviceDescription": zod.string(),
   "issTaxable": zod.number().int(),
@@ -2311,6 +2315,7 @@ export const RegisterFiscalCompanyResponse = zod.object({
   "simpleNationalTaxRule": zod.number().int().nullish(),
   "specialTaxRegime": zod.number().int(),
   "dpsSeries": zod.string(),
+  "firstProductionDpsNumber": zod.number().int(),
   "nationalTaxCode": zod.string(),
   "serviceDescription": zod.string(),
   "issTaxable": zod.number().int(),
@@ -2356,6 +2361,7 @@ export const ActivateFiscalIssuanceResponse = zod.object({
   "simpleNationalTaxRule": zod.number().int().nullish(),
   "specialTaxRegime": zod.number().int(),
   "dpsSeries": zod.string(),
+  "firstProductionDpsNumber": zod.number().int(),
   "nationalTaxCode": zod.string(),
   "serviceDescription": zod.string(),
   "issTaxable": zod.number().int(),
@@ -2387,7 +2393,11 @@ export const ActivateFiscalIssuanceResponse = zod.object({
 export const ListFiscalInvoicesResponseItem = zod.object({
   "id": zod.number().int(),
   "userId": zod.string(),
-  "appointmentId": zod.number().int(),
+  "appointmentId": zod.number().int().nullish(),
+  "queueEntryId": zod.number().int().nullish(),
+  "serviceName": zod.string(),
+  "servicePrice": zod.string(),
+  "completedAt": zod.coerce.date(),
   "reference": zod.string(),
   "providerNoteId": zod.string().nullish(),
   "environment": zod.string(),
@@ -2413,7 +2423,69 @@ export const IssueAppointmentFiscalInvoiceParams = zod.object({
 export const IssueAppointmentFiscalInvoiceResponse = zod.object({
   "id": zod.number().int(),
   "userId": zod.string(),
-  "appointmentId": zod.number().int(),
+  "appointmentId": zod.number().int().nullish(),
+  "queueEntryId": zod.number().int().nullish(),
+  "serviceName": zod.string(),
+  "servicePrice": zod.string(),
+  "completedAt": zod.coerce.date(),
+  "reference": zod.string(),
+  "providerNoteId": zod.string().nullish(),
+  "environment": zod.string(),
+  "status": zod.enum(['queued', 'pending', 'authorized', 'rejected', 'cancelled', 'replaced', 'cancelling']),
+  "invoiceNumber": zod.string().nullish(),
+  "accessKey": zod.string().nullish(),
+  "errorCode": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "authorizedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Issue or retry the invoice for a completed walk-in
+ */
+export const IssueWalkInFiscalInvoiceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const IssueWalkInFiscalInvoiceResponse = zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "appointmentId": zod.number().int().nullish(),
+  "queueEntryId": zod.number().int().nullish(),
+  "serviceName": zod.string(),
+  "servicePrice": zod.string(),
+  "completedAt": zod.coerce.date(),
+  "reference": zod.string(),
+  "providerNoteId": zod.string().nullish(),
+  "environment": zod.string(),
+  "status": zod.enum(['queued', 'pending', 'authorized', 'rejected', 'cancelled', 'replaced', 'cancelling']),
+  "invoiceNumber": zod.string().nullish(),
+  "accessKey": zod.string().nullish(),
+  "errorCode": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "authorizedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Retry a rejected fiscal invoice from its saved service snapshot
+ */
+export const RetryFiscalInvoiceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const RetryFiscalInvoiceResponse = zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "appointmentId": zod.number().int().nullish(),
+  "queueEntryId": zod.number().int().nullish(),
+  "serviceName": zod.string(),
+  "servicePrice": zod.string(),
+  "completedAt": zod.coerce.date(),
   "reference": zod.string(),
   "providerNoteId": zod.string().nullish(),
   "environment": zod.string(),

@@ -22,6 +22,7 @@ export interface FiscalSettings {
   simpleNationalTaxRule?: number | null;
   specialTaxRegime: number;
   dpsSeries: string;
+  firstProductionDpsNumber: number;
   nationalTaxCode: string;
   serviceDescription: string;
   issTaxable: number;

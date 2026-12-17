@@ -5,6 +5,7 @@ import {
   appointmentsTable,
   fiscalInvoicesTable,
   fiscalSettingsTable,
+  queueTable,
   type FiscalEstimatedTaxes,
 } from "@workspace/db";
 import { requireActiveAuth } from "../middleware/accountActive.js";
@@ -62,6 +63,7 @@ function isValidSettingsBody(body: unknown): body is {
   simpleNationalTaxRule?: number | null;
   specialTaxRegime: number;
   dpsSeries: string;
+  firstProductionDpsNumber: number;
   nationalTaxCode: string;
   serviceDescription: string;
   issTaxable: number;
@@ -80,9 +82,12 @@ function isValidSettingsBody(body: unknown): body is {
     && (value.municipalRegistration == null || typeof value.municipalRegistration === "string" && value.municipalRegistration.length <= 15)
     && [1, 2, 3].includes(simpleNationalOption)
     && (simpleNationalOption !== 3 || [1, 2, 3].includes(Number(value.simpleNationalTaxRule)))
-    && Number.isInteger(Number(value.specialTaxRegime)) && Number(value.specialTaxRegime) >= 0
+    && (simpleNationalOption !== 2 || value.issWithheld === false && Number(value.issTaxable) === 1)
+    && [0, 1, 2, 3, 4, 5, 6, 9].includes(Number(value.specialTaxRegime))
     && /^\d{5}$/.test(String(value.dpsSeries ?? ""))
     && Number(value.dpsSeries) >= 1 && Number(value.dpsSeries) <= 49999
+    && Number.isInteger(Number(value.firstProductionDpsNumber))
+    && Number(value.firstProductionDpsNumber) >= 1
     && /^\d{6}$/.test(digits(String(value.nationalTaxCode ?? "")))
     && Boolean(text(value.serviceDescription, 1500))
     && [1, 4].includes(Number(value.issTaxable))
@@ -118,12 +123,44 @@ function mapProviderStatus(status: string): string {
   }
 }
 
+async function recordFiscalPreflightFailure(
+  userId: string,
+  service: {
+    appointmentId: number | null;
+    queueEntryId: number | null;
+    serviceName: string;
+    servicePrice: string;
+    completedAt: Date;
+    reference: string;
+  },
+  code: string,
+  message: string,
+  environment: string,
+): Promise<void> {
+  const [existing] = await db.select({ id: fiscalInvoicesTable.id })
+    .from(fiscalInvoicesTable)
+    .where(and(eq(fiscalInvoicesTable.userId, userId), eq(fiscalInvoicesTable.reference, service.reference)))
+    .limit(1);
+  if (existing) return;
+  await db.insert(fiscalInvoicesTable).values({
+    userId,
+    appointmentId: service.appointmentId,
+    queueEntryId: service.queueEntryId,
+    serviceName: service.serviceName,
+    servicePrice: service.servicePrice,
+    completedAt: service.completedAt,
+    reference: service.reference,
+    environment,
+    status: "rejected",
+    errorCode: code,
+    errorMessage: message,
+  }).onConflictDoNothing();
+}
+
 async function submitInvoice(userId: string, appointmentId: number): Promise<void> {
   const [config] = await db.select().from(fiscalSettingsTable)
     .where(and(eq(fiscalSettingsTable.userId, userId), eq(fiscalSettingsTable.enabled, true)))
     .limit(1);
-  if (!config?.providerCompanyId || !config.certificateValidUntil || config.certificateValidUntil <= new Date()) return;
-
   const [appointment] = await db.select().from(appointmentsTable)
     .where(and(
       eq(appointmentsTable.id, appointmentId),
@@ -133,30 +170,121 @@ async function submitInvoice(userId: string, appointmentId: number): Promise<voi
     .limit(1);
   if (!appointment) return;
 
-  const reference = `agendaplay-${appointment.id}`;
+  const service = {
+    appointmentId,
+    queueEntryId: null,
+    serviceName: appointment.serviceName,
+    servicePrice: appointment.servicePrice,
+    completedAt: new Date(),
+    reference: `agendaplay-a-${appointment.id}`,
+  };
+  if (!config) return;
+  if (!config.providerCompanyId) {
+    await recordFiscalPreflightFailure(userId, service, "FISCAL_COMPANY_NOT_REGISTERED", "Cadastre a barbearia na FiscalAPI antes de emitir.", config.environment);
+    return;
+  }
+  if (!config.certificateValidUntil || config.certificateValidUntil <= new Date()) {
+    await recordFiscalPreflightFailure(userId, service, "FISCAL_CERTIFICATE_EXPIRED", "Envie ou renove o certificado A1 para emitir esta NFS-e.", config.environment);
+    return;
+  }
+  await submitFiscalService(userId, config, service);
+}
+
+async function submitQueueInvoice(
+  userId: string,
+  queueEntryId: number,
+  snapshot?: typeof queueTable.$inferSelect,
+): Promise<void> {
+  const [config] = await db.select().from(fiscalSettingsTable)
+    .where(and(eq(fiscalSettingsTable.userId, userId), eq(fiscalSettingsTable.enabled, true)))
+    .limit(1);
+
+  const [entry] = snapshot
+    ? [snapshot]
+    : await db.select().from(queueTable)
+      .where(and(
+        eq(queueTable.id, queueEntryId),
+        eq(queueTable.userId, userId),
+        eq(queueTable.status, "completed"),
+      ))
+      .limit(1);
+  if (!entry || entry.userId !== userId || entry.appointmentId !== null) return;
+
+  const service = {
+    appointmentId: null,
+    queueEntryId,
+    serviceName: entry.serviceName,
+    servicePrice: entry.servicePrice,
+    completedAt: new Date(),
+    reference: `agendaplay-q-${queueEntryId}`,
+  };
+  if (!config) return;
+  if (!config.providerCompanyId) {
+    await recordFiscalPreflightFailure(userId, service, "FISCAL_COMPANY_NOT_REGISTERED", "Cadastre a barbearia na FiscalAPI antes de emitir.", config.environment);
+    return;
+  }
+  if (!config.certificateValidUntil || config.certificateValidUntil <= new Date()) {
+    await recordFiscalPreflightFailure(userId, service, "FISCAL_CERTIFICATE_EXPIRED", "Envie ou renove o certificado A1 para emitir esta NFS-e.", config.environment);
+    return;
+  }
+  await submitFiscalService(userId, config, service);
+}
+
+async function submitFiscalService(
+  userId: string,
+  config: typeof fiscalSettingsTable.$inferSelect,
+  service: {
+    appointmentId: number | null;
+    queueEntryId: number | null;
+    serviceName: string;
+    servicePrice: string;
+    completedAt: Date;
+    reference: string;
+  },
+): Promise<void> {
+  if (!config.providerCompanyId || !config.certificateValidUntil || config.certificateValidUntil <= new Date()) return;
+  if (config.environment !== "producao" && config.environment !== "homologacao") return;
+  const providerConfig = {
+    ...config,
+    environment: config.environment as "producao" | "homologacao",
+  };
+  const reference = service.reference;
   const [existing] = await db.select().from(fiscalInvoicesTable)
     .where(and(eq(fiscalInvoicesTable.userId, userId), eq(fiscalInvoicesTable.reference, reference)))
     .limit(1);
-  if (existing && existing.status !== "rejected") return;
+  if (existing && existing.status !== "rejected" && !(existing.status === "queued" && !existing.providerNoteId)) return;
 
   let invoice = existing;
   if (!invoice) {
     [invoice] = await db.insert(fiscalInvoicesTable).values({
       userId,
-      appointmentId,
+      appointmentId: service.appointmentId,
+      queueEntryId: service.queueEntryId,
+      serviceName: service.serviceName,
+      servicePrice: service.servicePrice,
+      completedAt: service.completedAt,
       reference,
       environment: config.environment,
       status: "queued",
     }).onConflictDoNothing().returning();
   }
   if (!invoice) return;
+  if (invoice.environment !== config.environment) {
+    await db.update(fiscalInvoicesTable).set({
+      status: "rejected",
+      errorCode: "FISCAL_ENVIRONMENT_CHANGED",
+      errorMessage: "Esta NFS-e pertence a outro ambiente. Não reenvie em um ambiente diferente.",
+      updatedAt: new Date(),
+    }).where(eq(fiscalInvoicesTable.id, invoice.id));
+    return;
+  }
 
   try {
-    const payload = buildFiscalInvoicePayload(config, {
-      id: appointment.id,
-      serviceName: appointment.serviceName,
-      servicePrice: appointment.servicePrice,
-      completedAt: new Date(),
+    const payload = buildFiscalInvoicePayload(providerConfig, {
+      reference: invoice.reference,
+      serviceName: invoice.serviceName,
+      servicePrice: invoice.servicePrice,
+      completedAt: invoice.completedAt,
     }, config.providerCompanyId);
     const result = await issueFiscalInvoice(payload);
     await db.update(fiscalInvoicesTable).set({
@@ -184,10 +312,38 @@ async function submitInvoice(userId: string, appointmentId: number): Promise<voi
   }
 }
 
+async function retryFiscalInvoice(userId: string, invoiceId: number): Promise<void> {
+  const [invoice] = await db.select().from(fiscalInvoicesTable)
+    .where(and(
+      eq(fiscalInvoicesTable.id, invoiceId),
+      eq(fiscalInvoicesTable.userId, userId),
+    ))
+    .limit(1);
+  if (!invoice || !(
+    invoice.status === "rejected" ||
+    invoice.status === "queued" && !invoice.providerNoteId
+  )) return;
+  const [config] = await db.select().from(fiscalSettingsTable)
+    .where(and(
+      eq(fiscalSettingsTable.userId, userId),
+      eq(fiscalSettingsTable.enabled, true),
+    ))
+    .limit(1);
+  if (!config?.providerCompanyId || !config.certificateValidUntil || config.certificateValidUntil <= new Date()) return;
+  await submitFiscalService(userId, config, {
+    appointmentId: invoice.appointmentId,
+    queueEntryId: invoice.queueEntryId,
+    serviceName: invoice.serviceName,
+    servicePrice: invoice.servicePrice,
+    completedAt: invoice.completedAt,
+    reference: invoice.reference,
+  });
+}
+
 async function refreshInvoiceStatus(invoice: typeof fiscalInvoicesTable.$inferSelect) {
   if (!invoice.providerNoteId || !["queued", "pending", "cancelling"].includes(invoice.status)) return invoice;
   try {
-    const provider = await getFiscalInvoice(invoice.providerNoteId);
+    const provider = await getFiscalInvoice(invoice.providerNoteId, invoice.environment as "producao" | "homologacao");
     const [updated] = await db.update(fiscalInvoicesTable).set({
       status: mapProviderStatus(provider.status),
       invoiceNumber: provider.numero_nfse ?? invoice.invoiceNumber,
@@ -229,7 +385,14 @@ router.put("/fiscal/settings", requireActiveAuth, async (req, res): Promise<void
   const dpsSeries = req.body.dpsSeries;
   if (existing?.providerCompanyId && (
     existing.cnpj !== cnpj ||
-    existing.dpsSeries !== dpsSeries
+    existing.dpsSeries !== dpsSeries ||
+    existing.firstProductionDpsNumber !== Number(req.body.firstProductionDpsNumber) ||
+    existing.legalName !== req.body.legalName.trim() ||
+    existing.municipalityCodeIbge !== municipalityCodeIbge ||
+    existing.simpleNationalOption !== Number(req.body.simpleNationalOption) ||
+    existing.simpleNationalTaxRule !== (Number(req.body.simpleNationalOption) === 3 ? Number(req.body.simpleNationalTaxRule) : null) ||
+    existing.specialTaxRegime !== Number(req.body.specialTaxRegime) ||
+    existing.municipalRegistration !== (text(req.body.municipalRegistration, 15))
   )) {
     res.status(409).json({ error: "CNPJ e série não podem ser alterados depois do cadastro no provedor fiscal." });
     return;
@@ -244,13 +407,13 @@ router.put("/fiscal/settings", requireActiveAuth, async (req, res): Promise<void
     simpleNationalTaxRule: Number(req.body.simpleNationalOption) === 3 ? Number(req.body.simpleNationalTaxRule) : null,
     specialTaxRegime: Number(req.body.specialTaxRegime),
     dpsSeries,
+    firstProductionDpsNumber: Number(req.body.firstProductionDpsNumber),
     nationalTaxCode: digits(req.body.nationalTaxCode),
     serviceDescription: text(req.body.serviceDescription, 1500)!,
     issTaxable: Number(req.body.issTaxable),
     issWithheld: req.body.issWithheld,
     issRate: decimal(req.body.issRate, 100),
     estimatedTaxes: req.body.estimatedTaxes ?? null,
-    enabled: false,
   };
   const [saved] = existing
     ? await db.update(fiscalSettingsTable).set({ ...values, updatedAt: new Date() })
@@ -293,7 +456,7 @@ router.post("/fiscal/certificate", requireActiveAuth, async (req, res): Promise<
   const fileBase64 = typeof req.body?.fileBase64 === "string" ? req.body.fileBase64 : "";
   const password = typeof req.body?.password === "string" ? req.body.password : "";
   if (!fileName || !/\.(pfx|p12)$/i.test(fileName) || !fileBase64 || fileBase64.length > 140_000 || password.length > 256) {
-    res.status(400).json({ error: "Envie um certificado .pfx/.p12 de até 100 KB e informe sua senha." });
+    res.status(400).json({ error: "Envie um certificado .pfx/.p12 de até 100 KB e informe a senha se o arquivo tiver uma." });
     return;
   }
   const [settings] = await db.select().from(fiscalSettingsTable)
@@ -339,6 +502,10 @@ router.post("/fiscal/register-company", requireActiveAuth, async (req, res): Pro
     res.status(409).json({ error: "Envie um certificado A1 válido antes de cadastrar a empresa." });
     return;
   }
+  if (settings.environment !== "producao" && settings.environment !== "homologacao") {
+    res.status(409).json({ error: "Selecione um ambiente fiscal válido antes de cadastrar a empresa." });
+    return;
+  }
   try {
     const city = await checkFiscalMunicipality(settings.municipalityCodeIbge);
     if (city.padrao_nacional === null) {
@@ -352,7 +519,14 @@ router.post("/fiscal/register-company", requireActiveAuth, async (req, res): Pro
       res.status(422).json({ error: "A FiscalAPI só documenta exceção para MEI e ME/EPP com ISS pelo Simples neste município." });
       return;
     }
-    const created = await createFiscalCompany(settings);
+    const created = await createFiscalCompany({
+      ...settings,
+      environment: settings.environment as "producao" | "homologacao",
+    });
+    if (created.verificada === false) {
+      res.status(409).json({ error: "A FiscalAPI não confirmou a titularidade do CNPJ. Confira o certificado A1 e tente novamente." });
+      return;
+    }
     const [saved] = await db.update(fiscalSettingsTable).set({
       providerCompanyId: created.id,
       providerMunicipalityName: city.nome,
@@ -436,12 +610,26 @@ router.post("/fiscal/activate", requireActiveAuth, async (req, res): Promise<voi
 
 router.get("/fiscal/invoices", requireActiveAuth, async (req, res): Promise<void> => {
   const userId = req.session.userId!;
-  const invoices = await db.select().from(fiscalInvoicesTable)
+  let invoices = await db.select().from(fiscalInvoicesTable)
     .where(eq(fiscalInvoicesTable.userId, userId))
     .orderBy(desc(fiscalInvoicesTable.createdAt))
     .limit(50);
-  const refreshed = await Promise.all(invoices.map(refreshInvoiceStatus));
-  res.json(refreshed);
+  const stuck = invoices
+    .filter((invoice) => invoice.status === "queued" && !invoice.providerNoteId)
+    .slice(-5);
+  for (const invoice of stuck) await retryFiscalInvoice(userId, invoice.id);
+  if (stuck.length > 0) {
+    invoices = await db.select().from(fiscalInvoicesTable)
+      .where(eq(fiscalInvoicesTable.userId, userId))
+      .orderBy(desc(fiscalInvoicesTable.createdAt))
+      .limit(50);
+  }
+  const active = invoices
+    .filter((invoice) => invoice.providerNoteId && ["queued", "pending", "cancelling"].includes(invoice.status))
+    .slice(-5);
+  const refreshed = await Promise.all(active.map(refreshInvoiceStatus));
+  const byId = new Map(refreshed.map((invoice) => [invoice.id, invoice]));
+  res.json(invoices.map((invoice) => byId.get(invoice.id) ?? invoice));
 });
 
 router.post("/fiscal/appointments/:id/issue", requireActiveAuth, async (req, res): Promise<void> => {
@@ -470,6 +658,71 @@ router.post("/fiscal/appointments/:id/issue", requireActiveAuth, async (req, res
   res.json(await refreshInvoiceStatus(invoice));
 });
 
+router.post("/fiscal/queue/:id/issue", requireActiveAuth, async (req, res): Promise<void> => {
+  const queueEntryId = Number(req.params.id);
+  if (!Number.isSafeInteger(queueEntryId) || queueEntryId < 1) {
+    res.status(400).json({ error: "Atendimento avulso inválido." });
+    return;
+  }
+  const userId = req.session.userId!;
+  const [entry] = await db.select().from(queueTable)
+    .where(and(
+      eq(queueTable.id, queueEntryId),
+      eq(queueTable.userId, userId),
+      eq(queueTable.status, "completed"),
+    ))
+    .limit(1);
+  if (!entry || entry.appointmentId !== null) {
+    res.status(409).json({ error: "A NFS-e só pode ser emitida para um atendimento avulso concluído." });
+    return;
+  }
+  await submitQueueInvoice(userId, queueEntryId, entry);
+  const [invoice] = await db.select().from(fiscalInvoicesTable)
+    .where(and(eq(fiscalInvoicesTable.userId, userId), eq(fiscalInvoicesTable.queueEntryId, queueEntryId)))
+    .limit(1);
+  if (!invoice) {
+    res.status(409).json({ error: "Ative a emissão fiscal nas configurações antes de emitir." });
+    return;
+  }
+  res.json(await refreshInvoiceStatus(invoice));
+});
+
+router.post("/fiscal/invoices/:id/retry", requireActiveAuth, async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    res.status(400).json({ error: "NFS-e inválida." });
+    return;
+  }
+  const userId = req.session.userId!;
+  const [invoice] = await db.select().from(fiscalInvoicesTable)
+    .where(and(eq(fiscalInvoicesTable.id, id), eq(fiscalInvoicesTable.userId, userId)))
+    .limit(1);
+  if (!invoice) {
+    res.status(404).json({ error: "NFS-e não encontrada." });
+    return;
+  }
+  if (!(invoice.status === "rejected" || invoice.status === "queued" && !invoice.providerNoteId)) {
+    res.status(409).json({ error: "Somente NFS-e rejeitadas ou pendentes de envio podem ser reenviadas." });
+    return;
+  }
+  const [settings] = await db.select().from(fiscalSettingsTable)
+    .where(and(eq(fiscalSettingsTable.userId, userId), eq(fiscalSettingsTable.enabled, true)))
+    .limit(1);
+  if (!settings?.providerCompanyId || !settings.certificateValidUntil || settings.certificateValidUntil <= new Date()) {
+    res.status(409).json({ error: "Ative a emissão fiscal e atualize o certificado antes de tentar novamente." });
+    return;
+  }
+  if (settings.environment !== invoice.environment) {
+    res.status(409).json({ error: "Esta NFS-e pertence a outro ambiente fiscal. Não altere o ambiente para reenviá-la." });
+    return;
+  }
+  await retryFiscalInvoice(userId, id);
+  const [updated] = await db.select().from(fiscalInvoicesTable)
+    .where(and(eq(fiscalInvoicesTable.id, id), eq(fiscalInvoicesTable.userId, userId)))
+    .limit(1);
+  res.json(await refreshInvoiceStatus(updated ?? invoice));
+});
+
 router.get("/fiscal/invoices/:id/pdf", requireActiveAuth, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   const userId = req.session.userId!;
@@ -485,7 +738,7 @@ router.get("/fiscal/invoices/:id/pdf", requireActiveAuth, async (req, res): Prom
     return;
   }
   try {
-    const response = await getFiscalInvoicePdf(invoice.providerNoteId);
+    const response = await getFiscalInvoicePdf(invoice.providerNoteId, invoice.environment as "producao" | "homologacao");
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="nfse-${invoice.invoiceNumber ?? invoice.id}.pdf"`);
     res.send(Buffer.from(await response.arrayBuffer()));
@@ -495,5 +748,5 @@ router.get("/fiscal/invoices/:id/pdf", requireActiveAuth, async (req, res): Prom
   }
 });
 
-export { submitInvoice };
+export { submitInvoice, submitQueueInvoice };
 export default router;

@@ -1363,6 +1363,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FiscalInvoice"
+  /fiscal/queue/{id}/issue:
+    post:
+      operationId: issueWalkInFiscalInvoice
+      tags: [fiscal]
+      summary: Issue or retry the invoice for a completed walk-in
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Fiscal invoice status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalInvoice"
+  /fiscal/invoices/{id}/retry:
+    post:
+      operationId: retryFiscalInvoice
+      tags: [fiscal]
+      summary: Retry a rejected fiscal invoice from its saved service snapshot
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Fiscal invoice status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalInvoice"
   /fiscal/invoices/{id}/pdf:
     get:
       operationId: getFiscalInvoicePdf
@@ -3001,7 +3037,7 @@ components:
 
     FiscalSettings:
       type: object
-      required: [id, userId, cnpj, legalName, municipalityCodeIbge, simpleNationalOption, specialTaxRegime, dpsSeries, nationalTaxCode, serviceDescription, issTaxable, issWithheld, estimatedTaxes, providerCompanyId, municipalityCovered, certificateValidUntil, environment, homologationVerified, enabled, certificatePresent]
+      required: [id, userId, cnpj, legalName, municipalityCodeIbge, simpleNationalOption, specialTaxRegime, dpsSeries, firstProductionDpsNumber, nationalTaxCode, serviceDescription, issTaxable, issWithheld, estimatedTaxes, providerCompanyId, municipalityCovered, certificateValidUntil, environment, homologationVerified, enabled, certificatePresent]
       properties:
         id:
           type: integer
@@ -3024,6 +3060,8 @@ components:
           type: integer
         dpsSeries:
           type: string
+        firstProductionDpsNumber:
+          type: integer
         nationalTaxCode:
           type: string
         serviceDescription:
@@ -3067,7 +3105,7 @@ components:
 
     FiscalSettingsInput:
       type: object
-      required: [cnpj, legalName, municipalityCodeIbge, simpleNationalOption, specialTaxRegime, dpsSeries, nationalTaxCode, serviceDescription, issTaxable, issWithheld]
+      required: [cnpj, legalName, municipalityCodeIbge, simpleNationalOption, specialTaxRegime, dpsSeries, firstProductionDpsNumber, nationalTaxCode, serviceDescription, issTaxable, issWithheld]
       properties:
         cnpj:
           type: string
@@ -3092,6 +3130,9 @@ components:
         dpsSeries:
           type: string
           pattern: "^\\d{5}$"
+        firstProductionDpsNumber:
+          type: integer
+          minimum: 1
         nationalTaxCode:
           type: string
           pattern: "^[\\d.]{6,8}$"
@@ -3171,14 +3212,23 @@ components:
 
     FiscalInvoice:
       type: object
-      required: [id, userId, appointmentId, reference, environment, status]
+      required: [id, userId, reference, environment, status, serviceName, servicePrice, completedAt]
       properties:
         id:
           type: integer
         userId:
           type: string
         appointmentId:
-          type: integer
+          type: ["integer", "null"]
+        queueEntryId:
+          type: ["integer", "null"]
+        serviceName:
+          type: string
+        servicePrice:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
         reference:
           type: string
         providerNoteId:
