@@ -2,21 +2,27 @@ appId: net.agendaplay.desktop
 productName: AgendaPlay
 icon: public/icon.png
 directories:
-  output: dist-electron
+  output: ../../generated-artifacts/agendaplay-windows
   buildResources: public
+artifactName: "${productName}-${version}-Windows.${ext}"
 files:
   - dist/public/**/*
   - electron/**/*
   - public/**/*
   - package.json
 asar: true
+electronLanguages:
+  - en-US
+  - pt-BR
 
 mac:
   target: dmg
   category: public.app-category.business
 
 win:
-  target: nsis
+  target:
+    - nsis
+    - zip
 
 linux:
   target: AppImage

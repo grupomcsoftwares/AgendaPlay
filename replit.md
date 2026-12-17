@@ -9,7 +9,8 @@ AgendaPlay helps barbershops manage bookings, walk-in queues, clients, payments,
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- `pnpm --filter @workspace/barber-app run electron:build:win` — build Windows .exe installer (needs Windows or Wine)
+- `pnpm --filter @workspace/barber-app run electron:build:win` — build portable Windows ZIP
+- `pnpm --filter @workspace/barber-app run electron:build:win:installer` — build Windows installer (requires Wine on Linux)
 - `pnpm --filter @workspace/barber-app run electron:build:mac` — build macOS .dmg (needs macOS)
 - `pnpm --filter @workspace/barber-app run electron:build:linux` — build Linux AppImage
 - Required env: `DATABASE_URL` — Postgres connection string
@@ -39,6 +40,7 @@ AgendaPlay helps barbershops manage bookings, walk-in queues, clients, payments,
 - Fiscal invoice references are stable per appointment or walk-in queue entry to prevent duplicate issuance when completion requests retry.
 - NFS-e is optional and disabled by default; the barber can keep using the app without fiscal setup or activation.
 - Production NFS-e stays disabled until the shop completes homologation and explicitly activates production.
+- The Windows desktop app is an Electron client for `https://agendaplay.net`; it requires internet access and uses the same online account and data.
 
 ## Product
 

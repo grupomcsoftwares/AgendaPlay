@@ -23,24 +23,28 @@ id = "MQCdn83BTyL_uSM11RYmt"
 uri = "file://artifacts/agenda-tv/static-build/android/manifest.json"
 type = "unspecified"
 title = "Android Manifest (v1.0.16)"
+logical_id = "3c898176-1406-4ed0-98d5-682575441b1b"
 
 [[outputs]]
 id = "rcCQ8OTPqvVSJY4tJ0ldC"
 uri = "file://artifacts/agenda-tv/eas.json"
 type = "unspecified"
 title = "EAS Config"
+logical_id = "f03a0b18-d007-4c2d-abab-d84b16154b7b"
 
 [[outputs]]
 id = "fZwmwwHvRuNFNYHtgwmvS"
 uri = "file://artifacts/barber-app/dist-electron/AgendaPlay-1.0.0-Linux.zip"
 type = "unspecified"
 title = "AgendaPlay 1.0.0 - Linux AppImage (zipped)"
+logical_id = "c8c97b12-f8b4-47c7-bb49-698ee982dc6e"
 
 [[outputs]]
 id = "Z-hw3lmNx9vJuEDy-Hwnp"
 uri = "file://artifacts/barber-app/dist-electron/AgendaPlay-1.0.0-Windows.zip"
 type = "unspecified"
 title = "AgendaPlay 1.0.0 - Windows .exe (zipped)"
+logical_id = "d115115a-caef-4bb8-b941-c41757a2cbb5"
 
 [[outputs]]
 id = "UVuLnaQX30fvTfmUNUux2"
@@ -48,6 +52,7 @@ uri = "file://attached_assets/generated_audio/sound_effect_new_appointment.mp3"
 type = "audio"
 title = "new_appointment"
 description = "Generated sound effect: Short bright two-note notification chime for a new barber appointment, clean digital bell, attention-grabbing but pleasant"
+logical_id = "eda62234-876a-499f-bbef-00b82e61bb89"
 
 [[outputs]]
 id = "XZLgddLPqbaK0KJ_tot50"
@@ -55,6 +60,7 @@ uri = "file://attached_assets/generated_audio/sound_effect_appointment_changed.m
 type = "audio"
 title = "appointment_changed"
 description = "Generated sound effect: Short descending notification sound for a cancelled or rescheduled appointment, clearly different from a new booking, clean digital tone"
+logical_id = "ac4fbc38-24a8-42e2-ab86-958a3e5f485f"
 
 [[outputs]]
 id = "5pERJ7nPboqiBZj13GvP5"
@@ -62,3 +68,32 @@ uri = "file://attached_assets/generated_audio/sound_effect_pix_pending.mp3"
 type = "audio"
 title = "pix_pending"
 description = "Generated sound effect: Urgent repeating-ready payment alert chime for a pending Pix payment approval, warm electronic two-tone alert, distinct and attention-grabbing"
+logical_id = "c96e3f75-4b1f-41f8-8449-d776c57ac192"
+
+[[outputs]]
+id = "nRWZocES0qeRsldfBjtLK"
+uri = "file://generated-artifacts/agendaplay-windows/AgendaPlay-Windows-parte-1.zip"
+type = "unspecified"
+title = "AgendaPlay Windows — Parte 1"
+description = "Primeira parte do pacote portátil. Extraia esta e a Parte 2 na mesma pasta; a Parte 1 inclui o arquivo Juntar-AgendaPlay.bat."
+logical_id = "a6ef0a1c-102d-4d07-9b38-d8561b5af05a"
+content_hash = "sha256:24b645295ca12c2d64bdba98f6e3c64642d06c14a41f9b731d077da50c2e38b6"
+size = 83886994
+mtime_ms = 1797514678493
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:93b76788-0ae2-4a3e-8a83-760ccf0f3dcb/a6ef0a1c-102d-4d07-9b38-d8561b5af05a/f2654af8-cd8e-4514-8be7-90853c7aa5c3"
+storage_version_token = "1797514699442676"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "azntrcZq2VwxtLaopJPSl"
+uri = "file://generated-artifacts/agendaplay-windows/AgendaPlay-Windows-parte-2.zip"
+type = "unspecified"
+title = "AgendaPlay Windows — Parte 2"
+description = "Segunda parte do pacote portátil. Extraia na mesma pasta da Parte 1 e execute Juntar-AgendaPlay.bat para montar o ZIP final."
+logical_id = "7eb233f7-f95d-4763-a942-4d23868906fb"
+content_hash = "sha256:5287b4d11eea3208346db4fe099fc5d6f3ae100e7e514ecf9bf7faba3b2fb46f"
+size = 72049382
+mtime_ms = 1797514679565
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:93b76788-0ae2-4a3e-8a83-760ccf0f3dcb/7eb233f7-f95d-4763-a942-4d23868906fb/b1e799a7-d8a5-47f7-bc9f-0948147be762"
+storage_version_token = "1797514700672870"
+content_type = "application/octet-stream"

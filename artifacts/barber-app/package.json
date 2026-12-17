@@ -15,7 +15,8 @@
     "test:reschedule-window": "node --experimental-strip-types --test src/pages/rescheduleWindow.test.ts",
     "electron:dev": "NODE_ENV=development electron electron/main.js",
     "electron:build": "npm run build && electron-builder",
-    "electron:build:win": "electron-builder --win",
+    "electron:build:win": "npm run build && electron-builder --win zip",
+    "electron:build:win:installer": "npm run build && electron-builder --win nsis",
     "electron:build:mac": "electron-builder --mac",
     "electron:build:linux": "electron-builder --linux"
   },
