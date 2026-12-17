@@ -25,6 +25,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAuth } from "@/context/AuthContext";
+import { FiscalSettingsCard } from "@/components/FiscalSettingsCard";
 
 declare global {
   interface Window {
@@ -762,6 +763,8 @@ export default function Settings() {
         <h1 className="text-xl md:text-2xl font-bold tracking-tight">Configurações</h1>
         <p className="text-sm text-muted-foreground mt-0.5">Gerencie as informações da barbearia.</p>
       </div>
+
+      <FiscalSettingsCard />
 
       {/* ── Row 1: Info + Horário ─────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-7xl">

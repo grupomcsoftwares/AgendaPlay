@@ -10,6 +10,7 @@ import {
 import { requireActiveAuth } from "../middleware/accountActive.js";
 import { completeAppointmentAndAwardPointsInTx } from "../lib/appointmentCompletion.js";
 import { reverseCancelledAppointmentLoyaltyInTx } from "../lib/appointmentLoyaltyCancellation.js";
+import { submitInvoice } from "./fiscal.js";
 
 const router: IRouter = Router();
 
@@ -107,10 +108,11 @@ function formatEntry(
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function autoAdvanceInTx(tx: Tx, userId: string): Promise<void> {
+async function autoAdvanceInTx(tx: Tx, userId: string): Promise<number[]> {
   await tx.execute(sql`SELECT pg_advisory_xact_lock(${sql.raw("742002")})`);
 
   const now = new Date();
+  const completedForInvoice: number[] = [];
 
   const inProgressRows = await tx
     .select({
@@ -136,7 +138,8 @@ async function autoAdvanceInTx(tx: Tx, userId: string): Promise<void> {
       .set({ status: "completed" })
       .where(eq(queueTable.id, row.id));
     if (row.appointmentId !== null) {
-      await completeAppointmentAndAwardPointsInTx(tx, userId, row.appointmentId);
+      const completed = await completeAppointmentAndAwardPointsInTx(tx, userId, row.appointmentId);
+      if (!("error" in completed) && completed.changed) completedForInvoice.push(row.appointmentId);
     }
   }
 
@@ -150,7 +153,7 @@ async function autoAdvanceInTx(tx: Tx, userId: string): Promise<void> {
     .from(barbersTable)
     .where(and(eq(barbersTable.userId, userId), eq(barbersTable.active, true)));
   const available = availableBarbers.filter((barber) => !activeBarberIds.has(barber.id));
-  if (available.length === 0) return;
+  if (available.length === 0) return completedForInvoice;
 
   const candidates = await tx
     .select({
@@ -187,6 +190,7 @@ async function autoAdvanceInTx(tx: Tx, userId: string): Promise<void> {
         .where(eq(appointmentsTable.id, next.queue.appointmentId));
     }
   }
+  return completedForInvoice;
 }
 
 router.get("/queue", requireActiveAuth, async (req, res): Promise<void> => {
@@ -239,7 +243,7 @@ router.post("/queue", requireActiveAuth, async (req, res): Promise<void> => {
       return;
     }
   }
-  const entry = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${sql.raw("742001")})`);
     const [maxResult] = await tx
       .select({ maxPos: sql<number>`COALESCE(MAX(${queueTable.position}), 0)` })
@@ -254,10 +258,13 @@ router.post("/queue", requireActiveAuth, async (req, res): Promise<void> => {
       status: "waiting",
     }).returning();
     // Auto-start immediately if the chair is empty (e.g. walk-in with no queue)
-    await autoAdvanceInTx(tx, userId);
-    return created;
+    const completedForInvoice = await autoAdvanceInTx(tx, userId);
+    return { created, completedForInvoice };
   });
-  res.status(201).json(formatEntry(entry, null, entry.barberId, null));
+  for (const appointmentId of result.completedForInvoice) {
+    await submitInvoice(userId, appointmentId).catch(() => {});
+  }
+  res.status(201).json(formatEntry(result.created, null, result.created.barberId, null));
 });
 
 router.delete("/queue/:id", requireActiveAuth, async (req, res): Promise<void> => {
@@ -267,13 +274,15 @@ router.delete("/queue/:id", requireActiveAuth, async (req, res): Promise<void> =
     return;
   }
   const userId = req.session.userId!;
-  const entry = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [removed] = await tx.delete(queueTable)
       .where(and(eq(queueTable.id, params.data.id), eq(queueTable.userId, userId)))
       .returning();
     if (!removed) return null;
+    const completedForInvoice: number[] = [];
     if (removed.appointmentId && removed.status === "in_progress") {
-      await completeAppointmentAndAwardPointsInTx(tx, userId, removed.appointmentId);
+      const completed = await completeAppointmentAndAwardPointsInTx(tx, userId, removed.appointmentId);
+      if (!("error" in completed) && completed.changed) completedForInvoice.push(removed.appointmentId);
     } else if (removed.appointmentId && removed.status === "waiting") {
       const [existing] = await tx
         .select()
@@ -304,12 +313,15 @@ router.delete("/queue/:id", requireActiveAuth, async (req, res): Promise<void> =
         await reverseCancelledAppointmentLoyaltyInTx(tx, existing);
       }
     }
-    await autoAdvanceInTx(tx, userId);
-    return removed;
+    completedForInvoice.push(...await autoAdvanceInTx(tx, userId));
+    return { removed, completedForInvoice: [...new Set(completedForInvoice)] };
   });
-  if (!entry) {
+  if (!result) {
     res.status(404).json({ error: "Queue entry not found" });
     return;
+  }
+  for (const appointmentId of result.completedForInvoice) {
+    await submitInvoice(userId, appointmentId).catch(() => {});
   }
   res.sendStatus(204);
 });

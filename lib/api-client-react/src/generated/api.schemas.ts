@@ -992,6 +992,198 @@ export interface SettingsUpdate {
   receiptPrinterSize?: SettingsUpdateReceiptPrinterSize;
 }
 
+export type FiscalSettingsSimpleNationalOption = typeof FiscalSettingsSimpleNationalOption[keyof typeof FiscalSettingsSimpleNationalOption];
+
+
+export const FiscalSettingsSimpleNationalOption = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+export type FiscalSettingsEnvironment = typeof FiscalSettingsEnvironment[keyof typeof FiscalSettingsEnvironment];
+
+
+export const FiscalSettingsEnvironment = {
+  homologacao: 'homologacao',
+  producao: 'producao',
+} as const;
+
+export interface FiscalEstimatedTaxes {
+  simpleApproxPercent?: string;
+  federal?: string;
+  state?: string;
+  municipal?: string;
+}
+
+export interface FiscalSettings {
+  id: number;
+  userId: string;
+  cnpj: string;
+  legalName: string;
+  municipalityCodeIbge: string;
+  /** @nullable */
+  municipalRegistration?: string | null;
+  simpleNationalOption: FiscalSettingsSimpleNationalOption;
+  /** @nullable */
+  simpleNationalTaxRule?: number | null;
+  specialTaxRegime: number;
+  dpsSeries: string;
+  nationalTaxCode: string;
+  serviceDescription: string;
+  issTaxable: number;
+  issWithheld: boolean;
+  /** @nullable */
+  issRate?: string | null;
+  estimatedTaxes: FiscalEstimatedTaxes | null;
+  /** @nullable */
+  providerCompanyId: string | null;
+  /** @nullable */
+  providerMunicipalityName?: string | null;
+  /** @nullable */
+  providerMunicipalityUf?: string | null;
+  /** @nullable */
+  municipalityCovered: boolean | null;
+  /** @nullable */
+  certificateValidUntil: string | null;
+  environment: FiscalSettingsEnvironment;
+  homologationVerified: boolean;
+  enabled: boolean;
+  certificatePresent: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export type FiscalSettingsInputSimpleNationalOption = typeof FiscalSettingsInputSimpleNationalOption[keyof typeof FiscalSettingsInputSimpleNationalOption];
+
+
+export const FiscalSettingsInputSimpleNationalOption = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+/**
+ * @nullable
+ */
+export type FiscalSettingsInputSimpleNationalTaxRule = typeof FiscalSettingsInputSimpleNationalTaxRule[keyof typeof FiscalSettingsInputSimpleNationalTaxRule] | null;
+
+
+export const FiscalSettingsInputSimpleNationalTaxRule = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+export type FiscalSettingsInputIssTaxable = typeof FiscalSettingsInputIssTaxable[keyof typeof FiscalSettingsInputIssTaxable];
+
+
+export const FiscalSettingsInputIssTaxable = {
+  NUMBER_1: 1,
+  NUMBER_4: 4,
+} as const;
+
+export interface FiscalSettingsInput {
+  cnpj: string;
+  /** @maxLength 150 */
+  legalName: string;
+  /** @pattern ^\d{7}$ */
+  municipalityCodeIbge: string;
+  /** @nullable */
+  municipalRegistration?: string | null;
+  simpleNationalOption: FiscalSettingsInputSimpleNationalOption;
+  /** @nullable */
+  simpleNationalTaxRule?: FiscalSettingsInputSimpleNationalTaxRule;
+  /**
+     * @minimum 0
+     * @maximum 9
+     */
+  specialTaxRegime: number;
+  /** @pattern ^\d{5}$ */
+  dpsSeries: string;
+  /** @pattern ^[\d.]{6,8}$ */
+  nationalTaxCode: string;
+  /** @maxLength 1500 */
+  serviceDescription: string;
+  issTaxable: FiscalSettingsInputIssTaxable;
+  issWithheld: boolean;
+  /** @nullable */
+  issRate?: string | null;
+  estimatedTaxes?: FiscalEstimatedTaxes | null;
+}
+
+export interface FiscalCityCheck {
+  cod_ibge: string;
+  nome: string;
+  uf: string;
+  /** @nullable */
+  padrao_nacional: boolean | null;
+}
+
+export interface FiscalCityCheckInput {
+  /** @pattern ^\d{7}$ */
+  municipalityCodeIbge: string;
+}
+
+export interface FiscalCertificateInput {
+  /** @maxLength 100 */
+  fileName: string;
+  /** @maxLength 140000 */
+  fileBase64: string;
+  /** @maxLength 256 */
+  password: string;
+}
+
+export type FiscalActivationInputEnvironment = typeof FiscalActivationInputEnvironment[keyof typeof FiscalActivationInputEnvironment];
+
+
+export const FiscalActivationInputEnvironment = {
+  homologacao: 'homologacao',
+  producao: 'producao',
+} as const;
+
+export interface FiscalActivationInput {
+  environment: FiscalActivationInputEnvironment;
+  enabled: boolean;
+  confirmProduction?: boolean;
+}
+
+export type FiscalInvoiceStatus = typeof FiscalInvoiceStatus[keyof typeof FiscalInvoiceStatus];
+
+
+export const FiscalInvoiceStatus = {
+  queued: 'queued',
+  pending: 'pending',
+  authorized: 'authorized',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+  replaced: 'replaced',
+  cancelling: 'cancelling',
+} as const;
+
+export interface FiscalInvoice {
+  id: number;
+  userId: string;
+  appointmentId: number;
+  reference: string;
+  /** @nullable */
+  providerNoteId?: string | null;
+  environment: string;
+  status: FiscalInvoiceStatus;
+  /** @nullable */
+  invoiceNumber?: string | null;
+  /** @nullable */
+  accessKey?: string | null;
+  /** @nullable */
+  errorCode?: string | null;
+  /** @nullable */
+  errorMessage?: string | null;
+  /** @nullable */
+  authorizedAt?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface NextAvailableResult {
   /**
      * YYYY-MM-DD of next available slot, or null if none found
@@ -1156,6 +1348,11 @@ export type GetSettingsParams = {
  * Shop owner user ID (required for public booking page)
  */
 shopId?: string;
+};
+
+export type UploadFiscalCertificate200 = {
+  certificatePresent: boolean;
+  validUntil: string;
 };
 
 export type GetLoyaltyBalanceParams = {

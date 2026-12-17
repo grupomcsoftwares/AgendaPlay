@@ -7,6 +7,7 @@ import queueRouter from "./queue.js";
 import dashboardRouter from "./dashboard.js";
 import financialRouter from "./financial.js";
 import settingsRouter from "./settings.js";
+import fiscalRouter from "./fiscal.js";
 import barbersRouter from "./barbers.js";
 import comboDiscountsRouter from "./combo-discounts.js";
 import loyaltyRouter from "./loyalty.js";
@@ -48,6 +49,7 @@ router.use(appointmentsRouter);
 
 // Mixed public/admin routers — requireAuth applied at route level inside each file
 router.use(settingsRouter);
+router.use(fiscalRouter);
 router.use(barbersRouter);
 router.use(comboDiscountsRouter);
 router.use(loyaltyRouter);

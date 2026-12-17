@@ -48,6 +48,13 @@ import type {
   DuplicateClientPhoneError,
   FinancialSummary,
   FindClientsByPhoneParams,
+  FiscalActivationInput,
+  FiscalCertificateInput,
+  FiscalCityCheck,
+  FiscalCityCheckInput,
+  FiscalInvoice,
+  FiscalSettings,
+  FiscalSettingsInput,
   GetAvailabilityParams,
   GetFinancialSummaryParams,
   GetLoyaltyBalanceParams,
@@ -81,6 +88,7 @@ import type {
   SubscriptionPlanInput,
   SubscriptionPlanUpdate,
   SubscriptionStatusUpdate,
+  UploadFiscalCertificate200,
   UserSlugResponse,
   WaitlistEntry,
   WaitlistInput,
@@ -4802,6 +4810,737 @@ export const useUpdateSettings = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getUpdateSettingsMutationOptions(options));
     }
+
+export const getGetFiscalSettingsUrl = () => {
+
+
+
+
+  return `/api/fiscal/settings`
+}
+
+/**
+ * @summary Get the authenticated shop's fiscal settings
+ */
+export const getFiscalSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<FiscalSettings | null> => {
+
+  return customFetch<FiscalSettings | null>(getGetFiscalSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFiscalSettingsQueryKey = () => {
+    return [
+    `/api/fiscal/settings`
+    ] as const;
+    }
+
+
+export const getGetFiscalSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getFiscalSettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFiscalSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFiscalSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFiscalSettings>>> = ({ signal }) => getFiscalSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFiscalSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFiscalSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getFiscalSettings>>>
+export type GetFiscalSettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the authenticated shop's fiscal settings
+ */
+
+export function useGetFiscalSettings<TData = Awaited<ReturnType<typeof getFiscalSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFiscalSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFiscalSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveFiscalSettingsUrl = () => {
+
+
+
+
+  return `/api/fiscal/settings`
+}
+
+/**
+ * @summary Save the authenticated shop's issuer details
+ */
+export const saveFiscalSettings = async (fiscalSettingsInput: FiscalSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<FiscalSettings> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<FiscalSettings>(getSaveFiscalSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(fiscalSettingsInput)
+  }
+);}
+
+
+
+
+
+export const getSaveFiscalSettingsMutationKey = () => ['saveFiscalSettings'] as const;
+
+export const getSaveFiscalSettingsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFiscalSettings>>, TError,SaveFiscalSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveFiscalSettings>>, TError,SaveFiscalSettingsMutationVariables, TContext> => {
+
+const mutationKey = getSaveFiscalSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveFiscalSettings>>, SaveFiscalSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveFiscalSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveFiscalSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof saveFiscalSettings>>>
+    export type SaveFiscalSettingsMutationBody = BodyType<FiscalSettingsInput>
+    export type SaveFiscalSettingsMutationError = ErrorType<unknown>
+    export type SaveFiscalSettingsMutationVariables = {data: BodyType<FiscalSettingsInput>}
+
+    /**
+ * @summary Save the authenticated shop's issuer details
+ */
+export const useSaveFiscalSettings = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFiscalSettings>>, TError,SaveFiscalSettingsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveFiscalSettings>>,
+        TError,
+        SaveFiscalSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveFiscalSettingsMutationOptions(options));
+    }
+
+export const getCheckFiscalCityUrl = () => {
+
+
+
+
+  return `/api/fiscal/check-city`
+}
+
+/**
+ * @summary Check national NFS-e support for a municipality
+ */
+export const checkFiscalCity = async (fiscalCityCheckInput: FiscalCityCheckInput, options?: Parameters<typeof customFetch>[1]): Promise<FiscalCityCheck> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<FiscalCityCheck>(getCheckFiscalCityUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(fiscalCityCheckInput)
+  }
+);}
+
+
+
+
+
+export const getCheckFiscalCityMutationKey = () => ['checkFiscalCity'] as const;
+
+export const getCheckFiscalCityMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFiscalCity>>, TError,CheckFiscalCityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkFiscalCity>>, TError,CheckFiscalCityMutationVariables, TContext> => {
+
+const mutationKey = getCheckFiscalCityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkFiscalCity>>, CheckFiscalCityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkFiscalCity(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckFiscalCityMutationResult = NonNullable<Awaited<ReturnType<typeof checkFiscalCity>>>
+    export type CheckFiscalCityMutationBody = BodyType<FiscalCityCheckInput>
+    export type CheckFiscalCityMutationError = ErrorType<unknown>
+    export type CheckFiscalCityMutationVariables = {data: BodyType<FiscalCityCheckInput>}
+
+    /**
+ * @summary Check national NFS-e support for a municipality
+ */
+export const useCheckFiscalCity = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFiscalCity>>, TError,CheckFiscalCityMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof checkFiscalCity>>,
+        TError,
+        CheckFiscalCityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckFiscalCityMutationOptions(options));
+    }
+
+export const getUploadFiscalCertificateUrl = () => {
+
+
+
+
+  return `/api/fiscal/certificate`
+}
+
+/**
+ * @summary Securely send the shop's A1 certificate to the fiscal provider
+ */
+export const uploadFiscalCertificate = async (fiscalCertificateInput: FiscalCertificateInput, options?: Parameters<typeof customFetch>[1]): Promise<UploadFiscalCertificate200> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<UploadFiscalCertificate200>(getUploadFiscalCertificateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(fiscalCertificateInput)
+  }
+);}
+
+
+
+
+
+export const getUploadFiscalCertificateMutationKey = () => ['uploadFiscalCertificate'] as const;
+
+export const getUploadFiscalCertificateMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFiscalCertificate>>, TError,UploadFiscalCertificateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof uploadFiscalCertificate>>, TError,UploadFiscalCertificateMutationVariables, TContext> => {
+
+const mutationKey = getUploadFiscalCertificateMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof uploadFiscalCertificate>>, UploadFiscalCertificateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  uploadFiscalCertificate(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UploadFiscalCertificateMutationResult = NonNullable<Awaited<ReturnType<typeof uploadFiscalCertificate>>>
+    export type UploadFiscalCertificateMutationBody = BodyType<FiscalCertificateInput>
+    export type UploadFiscalCertificateMutationError = ErrorType<unknown>
+    export type UploadFiscalCertificateMutationVariables = {data: BodyType<FiscalCertificateInput>}
+
+    /**
+ * @summary Securely send the shop's A1 certificate to the fiscal provider
+ */
+export const useUploadFiscalCertificate = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof uploadFiscalCertificate>>, TError,UploadFiscalCertificateMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof uploadFiscalCertificate>>,
+        TError,
+        UploadFiscalCertificateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUploadFiscalCertificateMutationOptions(options));
+    }
+
+export const getRegisterFiscalCompanyUrl = () => {
+
+
+
+
+  return `/api/fiscal/register-company`
+}
+
+/**
+ * @summary Register the shop as a fiscal issuer
+ */
+export const registerFiscalCompany = async ( options?: Parameters<typeof customFetch>[1]): Promise<FiscalSettings> => {
+
+  return customFetch<FiscalSettings>(getRegisterFiscalCompanyUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRegisterFiscalCompanyMutationKey = () => ['registerFiscalCompany'] as const;
+
+export const getRegisterFiscalCompanyMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerFiscalCompany>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof registerFiscalCompany>>, TError,void, TContext> => {
+
+const mutationKey = getRegisterFiscalCompanyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof registerFiscalCompany>>, void> = () => {
+
+
+          return  registerFiscalCompany(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RegisterFiscalCompanyMutationResult = NonNullable<Awaited<ReturnType<typeof registerFiscalCompany>>>
+
+    export type RegisterFiscalCompanyMutationError = ErrorType<unknown>
+
+
+    /**
+ * @summary Register the shop as a fiscal issuer
+ */
+export const useRegisterFiscalCompany = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerFiscalCompany>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof registerFiscalCompany>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRegisterFiscalCompanyMutationOptions(options));
+    }
+
+export const getActivateFiscalIssuanceUrl = () => {
+
+
+
+
+  return `/api/fiscal/activate`
+}
+
+/**
+ * @summary Enable or disable automatic fiscal issuance
+ */
+export const activateFiscalIssuance = async (fiscalActivationInput: FiscalActivationInput, options?: Parameters<typeof customFetch>[1]): Promise<FiscalSettings> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<FiscalSettings>(getActivateFiscalIssuanceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(fiscalActivationInput)
+  }
+);}
+
+
+
+
+
+export const getActivateFiscalIssuanceMutationKey = () => ['activateFiscalIssuance'] as const;
+
+export const getActivateFiscalIssuanceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateFiscalIssuance>>, TError,ActivateFiscalIssuanceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof activateFiscalIssuance>>, TError,ActivateFiscalIssuanceMutationVariables, TContext> => {
+
+const mutationKey = getActivateFiscalIssuanceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof activateFiscalIssuance>>, ActivateFiscalIssuanceMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  activateFiscalIssuance(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActivateFiscalIssuanceMutationResult = NonNullable<Awaited<ReturnType<typeof activateFiscalIssuance>>>
+    export type ActivateFiscalIssuanceMutationBody = BodyType<FiscalActivationInput>
+    export type ActivateFiscalIssuanceMutationError = ErrorType<unknown>
+    export type ActivateFiscalIssuanceMutationVariables = {data: BodyType<FiscalActivationInput>}
+
+    /**
+ * @summary Enable or disable automatic fiscal issuance
+ */
+export const useActivateFiscalIssuance = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateFiscalIssuance>>, TError,ActivateFiscalIssuanceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof activateFiscalIssuance>>,
+        TError,
+        ActivateFiscalIssuanceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getActivateFiscalIssuanceMutationOptions(options));
+    }
+
+export const getListFiscalInvoicesUrl = () => {
+
+
+
+
+  return `/api/fiscal/invoices`
+}
+
+/**
+ * @summary List recent fiscal invoices for the authenticated shop
+ */
+export const listFiscalInvoices = async ( options?: Parameters<typeof customFetch>[1]): Promise<FiscalInvoice[]> => {
+
+  return customFetch<FiscalInvoice[]>(getListFiscalInvoicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFiscalInvoicesQueryKey = () => {
+    return [
+    `/api/fiscal/invoices`
+    ] as const;
+    }
+
+
+export const getListFiscalInvoicesQueryOptions = <TData = Awaited<ReturnType<typeof listFiscalInvoices>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFiscalInvoices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFiscalInvoicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFiscalInvoices>>> = ({ signal }) => listFiscalInvoices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFiscalInvoices>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFiscalInvoicesQueryResult = NonNullable<Awaited<ReturnType<typeof listFiscalInvoices>>>
+export type ListFiscalInvoicesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List recent fiscal invoices for the authenticated shop
+ */
+
+export function useListFiscalInvoices<TData = Awaited<ReturnType<typeof listFiscalInvoices>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFiscalInvoices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFiscalInvoicesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getIssueAppointmentFiscalInvoiceUrl = (id: number,) => {
+
+
+
+
+  return `/api/fiscal/appointments/${id}/issue`
+}
+
+/**
+ * @summary Issue or retry the invoice for a completed appointment
+ */
+export const issueAppointmentFiscalInvoice = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<FiscalInvoice> => {
+
+  return customFetch<FiscalInvoice>(getIssueAppointmentFiscalInvoiceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getIssueAppointmentFiscalInvoiceMutationKey = () => ['issueAppointmentFiscalInvoice'] as const;
+
+export const getIssueAppointmentFiscalInvoiceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueAppointmentFiscalInvoice>>, TError,IssueAppointmentFiscalInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof issueAppointmentFiscalInvoice>>, TError,IssueAppointmentFiscalInvoiceMutationVariables, TContext> => {
+
+const mutationKey = getIssueAppointmentFiscalInvoiceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof issueAppointmentFiscalInvoice>>, IssueAppointmentFiscalInvoiceMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  issueAppointmentFiscalInvoice(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IssueAppointmentFiscalInvoiceMutationResult = NonNullable<Awaited<ReturnType<typeof issueAppointmentFiscalInvoice>>>
+
+    export type IssueAppointmentFiscalInvoiceMutationError = ErrorType<unknown>
+    export type IssueAppointmentFiscalInvoiceMutationVariables = {id: number}
+
+    /**
+ * @summary Issue or retry the invoice for a completed appointment
+ */
+export const useIssueAppointmentFiscalInvoice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueAppointmentFiscalInvoice>>, TError,IssueAppointmentFiscalInvoiceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof issueAppointmentFiscalInvoice>>,
+        TError,
+        IssueAppointmentFiscalInvoiceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getIssueAppointmentFiscalInvoiceMutationOptions(options));
+    }
+
+export const getGetFiscalInvoicePdfUrl = (id: number,) => {
+
+
+
+
+  return `/api/fiscal/invoices/${id}/pdf`
+}
+
+/**
+ * @summary Download an authorized DANFSe
+ */
+export const getFiscalInvoicePdf = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetFiscalInvoicePdfUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFiscalInvoicePdfQueryKey = (id: number,) => {
+    return [
+    `/api/fiscal/invoices/${id}/pdf`
+    ] as const;
+    }
+
+
+export const getGetFiscalInvoicePdfQueryOptions = <TData = Awaited<ReturnType<typeof getFiscalInvoicePdf>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFiscalInvoicePdf>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFiscalInvoicePdfQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFiscalInvoicePdf>>> = ({ signal }) => getFiscalInvoicePdf(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFiscalInvoicePdf>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFiscalInvoicePdfQueryResult = NonNullable<Awaited<ReturnType<typeof getFiscalInvoicePdf>>>
+export type GetFiscalInvoicePdfQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Download an authorized DANFSe
+ */
+
+export function useGetFiscalInvoicePdf<TData = Awaited<ReturnType<typeof getFiscalInvoicePdf>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFiscalInvoicePdf>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFiscalInvoicePdfQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListLoyaltyClientsUrl = () => {
 

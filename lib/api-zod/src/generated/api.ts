@@ -2145,6 +2145,300 @@ export const UpdateSettingsResponse = zod.object({
 
 
 /**
+ * @summary Get the authenticated shop's fiscal settings
+ */
+export const GetFiscalSettingsResponse = zod.union([zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "cnpj": zod.string(),
+  "legalName": zod.string(),
+  "municipalityCodeIbge": zod.string(),
+  "municipalRegistration": zod.string().nullish(),
+  "simpleNationalOption": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "simpleNationalTaxRule": zod.number().int().nullish(),
+  "specialTaxRegime": zod.number().int(),
+  "dpsSeries": zod.string(),
+  "nationalTaxCode": zod.string(),
+  "serviceDescription": zod.string(),
+  "issTaxable": zod.number().int(),
+  "issWithheld": zod.boolean(),
+  "issRate": zod.string().nullish(),
+  "estimatedTaxes": zod.union([zod.object({
+  "simpleApproxPercent": zod.string().optional(),
+  "federal": zod.string().optional(),
+  "state": zod.string().optional(),
+  "municipal": zod.string().optional()
+}),zod.null()]),
+  "providerCompanyId": zod.string().nullable(),
+  "providerMunicipalityName": zod.string().nullish(),
+  "providerMunicipalityUf": zod.string().nullish(),
+  "municipalityCovered": zod.boolean().nullable(),
+  "certificateValidUntil": zod.coerce.date().nullable(),
+  "environment": zod.enum(['homologacao', 'producao']),
+  "homologationVerified": zod.boolean(),
+  "enabled": zod.boolean(),
+  "certificatePresent": zod.boolean(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+}),zod.null()])
+
+
+/**
+ * @summary Save the authenticated shop's issuer details
+ */
+export const saveFiscalSettingsBodyLegalNameMax = 150;
+
+export const saveFiscalSettingsBodyMunicipalityCodeIbgeRegExp = new RegExp('^\\d{7}$');
+export const saveFiscalSettingsBodySpecialTaxRegimeMin = 0;
+export const saveFiscalSettingsBodySpecialTaxRegimeMax = 9;
+
+export const saveFiscalSettingsBodyDpsSeriesRegExp = new RegExp('^\\d{5}$');
+export const saveFiscalSettingsBodyNationalTaxCodeRegExp = new RegExp('^[\\d.]{6,8}$');
+export const saveFiscalSettingsBodyServiceDescriptionMax = 1500;
+
+
+
+export const SaveFiscalSettingsBody = zod.object({
+  "cnpj": zod.string(),
+  "legalName": zod.string().max(saveFiscalSettingsBodyLegalNameMax),
+  "municipalityCodeIbge": zod.string().regex(saveFiscalSettingsBodyMunicipalityCodeIbgeRegExp),
+  "municipalRegistration": zod.string().nullish(),
+  "simpleNationalOption": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "simpleNationalTaxRule": zod.union([zod.literal(1),zod.literal(2),zod.literal(3),zod.literal(null)]).nullish(),
+  "specialTaxRegime": zod.number().int().min(saveFiscalSettingsBodySpecialTaxRegimeMin).max(saveFiscalSettingsBodySpecialTaxRegimeMax),
+  "dpsSeries": zod.string().regex(saveFiscalSettingsBodyDpsSeriesRegExp),
+  "nationalTaxCode": zod.string().regex(saveFiscalSettingsBodyNationalTaxCodeRegExp),
+  "serviceDescription": zod.string().max(saveFiscalSettingsBodyServiceDescriptionMax),
+  "issTaxable": zod.union([zod.literal(1),zod.literal(4)]),
+  "issWithheld": zod.boolean(),
+  "issRate": zod.string().nullish(),
+  "estimatedTaxes": zod.union([zod.object({
+  "simpleApproxPercent": zod.string().optional(),
+  "federal": zod.string().optional(),
+  "state": zod.string().optional(),
+  "municipal": zod.string().optional()
+}),zod.null()]).optional()
+})
+
+export const SaveFiscalSettingsResponse = zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "cnpj": zod.string(),
+  "legalName": zod.string(),
+  "municipalityCodeIbge": zod.string(),
+  "municipalRegistration": zod.string().nullish(),
+  "simpleNationalOption": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "simpleNationalTaxRule": zod.number().int().nullish(),
+  "specialTaxRegime": zod.number().int(),
+  "dpsSeries": zod.string(),
+  "nationalTaxCode": zod.string(),
+  "serviceDescription": zod.string(),
+  "issTaxable": zod.number().int(),
+  "issWithheld": zod.boolean(),
+  "issRate": zod.string().nullish(),
+  "estimatedTaxes": zod.union([zod.object({
+  "simpleApproxPercent": zod.string().optional(),
+  "federal": zod.string().optional(),
+  "state": zod.string().optional(),
+  "municipal": zod.string().optional()
+}),zod.null()]),
+  "providerCompanyId": zod.string().nullable(),
+  "providerMunicipalityName": zod.string().nullish(),
+  "providerMunicipalityUf": zod.string().nullish(),
+  "municipalityCovered": zod.boolean().nullable(),
+  "certificateValidUntil": zod.coerce.date().nullable(),
+  "environment": zod.enum(['homologacao', 'producao']),
+  "homologationVerified": zod.boolean(),
+  "enabled": zod.boolean(),
+  "certificatePresent": zod.boolean(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Check national NFS-e support for a municipality
+ */
+export const checkFiscalCityBodyMunicipalityCodeIbgeRegExp = new RegExp('^\\d{7}$');
+
+
+export const CheckFiscalCityBody = zod.object({
+  "municipalityCodeIbge": zod.string().regex(checkFiscalCityBodyMunicipalityCodeIbgeRegExp)
+})
+
+export const CheckFiscalCityResponse = zod.object({
+  "cod_ibge": zod.string(),
+  "nome": zod.string(),
+  "uf": zod.string(),
+  "padrao_nacional": zod.boolean().nullable()
+})
+
+
+/**
+ * @summary Securely send the shop's A1 certificate to the fiscal provider
+ */
+export const uploadFiscalCertificateBodyFileNameMax = 100;
+
+export const uploadFiscalCertificateBodyFileBase64Max = 140000;
+
+export const uploadFiscalCertificateBodyPasswordMax = 256;
+
+
+
+export const UploadFiscalCertificateBody = zod.object({
+  "fileName": zod.string().max(uploadFiscalCertificateBodyFileNameMax),
+  "fileBase64": zod.string().max(uploadFiscalCertificateBodyFileBase64Max),
+  "password": zod.string().max(uploadFiscalCertificateBodyPasswordMax)
+})
+
+export const UploadFiscalCertificateResponse = zod.object({
+  "certificatePresent": zod.boolean(),
+  "validUntil": zod.coerce.date()
+})
+
+
+/**
+ * @summary Register the shop as a fiscal issuer
+ */
+export const RegisterFiscalCompanyResponse = zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "cnpj": zod.string(),
+  "legalName": zod.string(),
+  "municipalityCodeIbge": zod.string(),
+  "municipalRegistration": zod.string().nullish(),
+  "simpleNationalOption": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "simpleNationalTaxRule": zod.number().int().nullish(),
+  "specialTaxRegime": zod.number().int(),
+  "dpsSeries": zod.string(),
+  "nationalTaxCode": zod.string(),
+  "serviceDescription": zod.string(),
+  "issTaxable": zod.number().int(),
+  "issWithheld": zod.boolean(),
+  "issRate": zod.string().nullish(),
+  "estimatedTaxes": zod.union([zod.object({
+  "simpleApproxPercent": zod.string().optional(),
+  "federal": zod.string().optional(),
+  "state": zod.string().optional(),
+  "municipal": zod.string().optional()
+}),zod.null()]),
+  "providerCompanyId": zod.string().nullable(),
+  "providerMunicipalityName": zod.string().nullish(),
+  "providerMunicipalityUf": zod.string().nullish(),
+  "municipalityCovered": zod.boolean().nullable(),
+  "certificateValidUntil": zod.coerce.date().nullable(),
+  "environment": zod.enum(['homologacao', 'producao']),
+  "homologationVerified": zod.boolean(),
+  "enabled": zod.boolean(),
+  "certificatePresent": zod.boolean(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Enable or disable automatic fiscal issuance
+ */
+export const ActivateFiscalIssuanceBody = zod.object({
+  "environment": zod.enum(['homologacao', 'producao']),
+  "enabled": zod.boolean(),
+  "confirmProduction": zod.boolean().optional()
+})
+
+export const ActivateFiscalIssuanceResponse = zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "cnpj": zod.string(),
+  "legalName": zod.string(),
+  "municipalityCodeIbge": zod.string(),
+  "municipalRegistration": zod.string().nullish(),
+  "simpleNationalOption": zod.union([zod.literal(1),zod.literal(2),zod.literal(3)]),
+  "simpleNationalTaxRule": zod.number().int().nullish(),
+  "specialTaxRegime": zod.number().int(),
+  "dpsSeries": zod.string(),
+  "nationalTaxCode": zod.string(),
+  "serviceDescription": zod.string(),
+  "issTaxable": zod.number().int(),
+  "issWithheld": zod.boolean(),
+  "issRate": zod.string().nullish(),
+  "estimatedTaxes": zod.union([zod.object({
+  "simpleApproxPercent": zod.string().optional(),
+  "federal": zod.string().optional(),
+  "state": zod.string().optional(),
+  "municipal": zod.string().optional()
+}),zod.null()]),
+  "providerCompanyId": zod.string().nullable(),
+  "providerMunicipalityName": zod.string().nullish(),
+  "providerMunicipalityUf": zod.string().nullish(),
+  "municipalityCovered": zod.boolean().nullable(),
+  "certificateValidUntil": zod.coerce.date().nullable(),
+  "environment": zod.enum(['homologacao', 'producao']),
+  "homologationVerified": zod.boolean(),
+  "enabled": zod.boolean(),
+  "certificatePresent": zod.boolean(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary List recent fiscal invoices for the authenticated shop
+ */
+export const ListFiscalInvoicesResponseItem = zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "appointmentId": zod.number().int(),
+  "reference": zod.string(),
+  "providerNoteId": zod.string().nullish(),
+  "environment": zod.string(),
+  "status": zod.enum(['queued', 'pending', 'authorized', 'rejected', 'cancelled', 'replaced', 'cancelling']),
+  "invoiceNumber": zod.string().nullish(),
+  "accessKey": zod.string().nullish(),
+  "errorCode": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "authorizedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListFiscalInvoicesResponse = zod.array(ListFiscalInvoicesResponseItem)
+
+
+/**
+ * @summary Issue or retry the invoice for a completed appointment
+ */
+export const IssueAppointmentFiscalInvoiceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const IssueAppointmentFiscalInvoiceResponse = zod.object({
+  "id": zod.number().int(),
+  "userId": zod.string(),
+  "appointmentId": zod.number().int(),
+  "reference": zod.string(),
+  "providerNoteId": zod.string().nullish(),
+  "environment": zod.string(),
+  "status": zod.enum(['queued', 'pending', 'authorized', 'rejected', 'cancelled', 'replaced', 'cancelling']),
+  "invoiceNumber": zod.string().nullish(),
+  "accessKey": zod.string().nullish(),
+  "errorCode": zod.string().nullish(),
+  "errorMessage": zod.string().nullish(),
+  "authorizedAt": zod.coerce.date().nullish(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Download an authorized DANFSe
+ */
+export const GetFiscalInvoicePdfParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const GetFiscalInvoicePdfResponse = zod.unknown()
+
+
+/**
  * @summary List all clients with loyalty points for the authenticated shop
  */
 export const ListLoyaltyClientsResponseItem = zod.object({

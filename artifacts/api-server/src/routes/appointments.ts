@@ -17,6 +17,7 @@ import {
 import { validateLoyaltyRedemptionSelection } from "../lib/loyaltyRedemption.js";
 import { reverseCancelledAppointmentLoyaltyInTx } from "../lib/appointmentLoyaltyCancellation.js";
 import { completeAppointmentAndAwardPointsInTx } from "../lib/appointmentCompletion.js";
+import { submitInvoice } from "./fiscal.js";
 import { applyAppointmentLoyaltyOutcome } from "../lib/appointmentLoyaltyOutcome.js";
 import {
   normalizeAppointmentClientName,
@@ -454,6 +455,7 @@ function isBlockingAppointment(status: string): boolean {
 async function autoAdvanceAppointmentsByTime(userId: string): Promise<void> {
   const now = new Date();
   let queueChanged = false;
+  const completedForInvoice: number[] = [];
 
   await db.transaction(async (tx) => {
     // Serialize scheduler runs across API instances. This prevents two
@@ -493,7 +495,8 @@ async function autoAdvanceAppointmentsByTime(userId: string): Promise<void> {
         .set({ status: "completed" })
         .where(inArray(queueTable.id, completedRows.map((row) => row.queueId)));
       for (const appointmentId of completedAppointmentIds) {
-        await completeAppointmentAndAwardPointsInTx(tx, userId, appointmentId);
+        const completed = await completeAppointmentAndAwardPointsInTx(tx, userId, appointmentId);
+        if (!("error" in completed) && completed.changed) completedForInvoice.push(appointmentId);
       }
     }
 
@@ -551,6 +554,9 @@ async function autoAdvanceAppointmentsByTime(userId: string): Promise<void> {
     }
   });
 
+  for (const appointmentId of completedForInvoice) {
+    await submitInvoice(userId, appointmentId).catch(() => {});
+  }
   if (queueChanged) broadcastQueueUpdate(userId);
 }
 
@@ -2201,6 +2207,9 @@ router.post("/appointments/:id/complete", requireActiveAuth, async (req, res): P
     }
     res.status(409).json({ error: "Este agendamento não pode ser concluído neste estado." });
     return;
+  }
+  if (result.changed) {
+    await submitInvoice(userId, params.data.id).catch(() => {});
   }
   broadcastQueueUpdate(userId);
   res.json(formatAppointment(result.appointment));

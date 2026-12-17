@@ -1227,6 +1227,162 @@ paths:
               schema:
                 $ref: "#/components/schemas/Settings"
 
+  /fiscal/settings:
+    get:
+      operationId: getFiscalSettings
+      tags: [fiscal]
+      summary: Get the authenticated shop's fiscal settings
+      responses:
+        "200":
+          description: Fiscal setup, without certificate bytes or passwords
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/FiscalSettings"
+                  - type: "null"
+    put:
+      operationId: saveFiscalSettings
+      tags: [fiscal]
+      summary: Save the authenticated shop's issuer details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FiscalSettingsInput"
+      responses:
+        "200":
+          description: Fiscal setup saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalSettings"
+  /fiscal/check-city:
+    post:
+      operationId: checkFiscalCity
+      tags: [fiscal]
+      summary: Check national NFS-e support for a municipality
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+                $ref: "#/components/schemas/FiscalCityCheckInput"
+      responses:
+        "200":
+          description: Municipality coverage result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalCityCheck"
+  /fiscal/certificate:
+    post:
+      operationId: uploadFiscalCertificate
+      tags: [fiscal]
+      summary: Securely send the shop's A1 certificate to the fiscal provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+                $ref: "#/components/schemas/FiscalCertificateInput"
+      responses:
+        "200":
+          description: Certificate accepted; only validity metadata is retained
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [certificatePresent, validUntil]
+                properties:
+                  certificatePresent:
+                    type: boolean
+                  validUntil:
+                    type: string
+                    format: date-time
+  /fiscal/register-company:
+    post:
+      operationId: registerFiscalCompany
+      tags: [fiscal]
+      summary: Register the shop as a fiscal issuer
+      responses:
+        "200":
+          description: Provider company linked to the shop
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalSettings"
+  /fiscal/activate:
+    post:
+      operationId: activateFiscalIssuance
+      tags: [fiscal]
+      summary: Enable or disable automatic fiscal issuance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+                $ref: "#/components/schemas/FiscalActivationInput"
+      responses:
+        "200":
+          description: Fiscal issuance state updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalSettings"
+  /fiscal/invoices:
+    get:
+      operationId: listFiscalInvoices
+      tags: [fiscal]
+      summary: List recent fiscal invoices for the authenticated shop
+      responses:
+        "200":
+          description: Fiscal invoices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FiscalInvoice"
+  /fiscal/appointments/{id}/issue:
+    post:
+      operationId: issueAppointmentFiscalInvoice
+      tags: [fiscal]
+      summary: Issue or retry the invoice for a completed appointment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Fiscal invoice status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FiscalInvoice"
+  /fiscal/invoices/{id}/pdf:
+    get:
+      operationId: getFiscalInvoicePdf
+      tags: [fiscal]
+      summary: Download an authorized DANFSe
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Authorized DANFSe PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+
   /loyalty/clients:
     get:
       operationId: listLoyaltyClients
@@ -2842,6 +2998,213 @@ components:
           enum: ["50mm", "58mm", "80mm", "A4"]
           default: "80mm"
           description: "Tamanho da impressora para comprovantes."
+
+    FiscalSettings:
+      type: object
+      required: [id, userId, cnpj, legalName, municipalityCodeIbge, simpleNationalOption, specialTaxRegime, dpsSeries, nationalTaxCode, serviceDescription, issTaxable, issWithheld, estimatedTaxes, providerCompanyId, municipalityCovered, certificateValidUntil, environment, homologationVerified, enabled, certificatePresent]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        cnpj:
+          type: string
+        legalName:
+          type: string
+        municipalityCodeIbge:
+          type: string
+        municipalRegistration:
+          type: ["string", "null"]
+        simpleNationalOption:
+          type: integer
+          enum: [1, 2, 3]
+        simpleNationalTaxRule:
+          type: ["integer", "null"]
+        specialTaxRegime:
+          type: integer
+        dpsSeries:
+          type: string
+        nationalTaxCode:
+          type: string
+        serviceDescription:
+          type: string
+        issTaxable:
+          type: integer
+        issWithheld:
+          type: boolean
+        issRate:
+          type: ["string", "null"]
+        estimatedTaxes:
+          oneOf:
+            - $ref: "#/components/schemas/FiscalEstimatedTaxes"
+            - type: "null"
+        providerCompanyId:
+          type: ["string", "null"]
+        providerMunicipalityName:
+          type: ["string", "null"]
+        providerMunicipalityUf:
+          type: ["string", "null"]
+        municipalityCovered:
+          type: ["boolean", "null"]
+        certificateValidUntil:
+          type: ["string", "null"]
+          format: date-time
+        environment:
+          type: string
+          enum: [homologacao, producao]
+        homologationVerified:
+          type: boolean
+        enabled:
+          type: boolean
+        certificatePresent:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    FiscalSettingsInput:
+      type: object
+      required: [cnpj, legalName, municipalityCodeIbge, simpleNationalOption, specialTaxRegime, dpsSeries, nationalTaxCode, serviceDescription, issTaxable, issWithheld]
+      properties:
+        cnpj:
+          type: string
+        legalName:
+          type: string
+          maxLength: 150
+        municipalityCodeIbge:
+          type: string
+          pattern: "^\\d{7}$"
+        municipalRegistration:
+          type: ["string", "null"]
+        simpleNationalOption:
+          type: integer
+          enum: [1, 2, 3]
+        simpleNationalTaxRule:
+          type: ["integer", "null"]
+          enum: [1, 2, 3, null]
+        specialTaxRegime:
+          type: integer
+          minimum: 0
+          maximum: 9
+        dpsSeries:
+          type: string
+          pattern: "^\\d{5}$"
+        nationalTaxCode:
+          type: string
+          pattern: "^[\\d.]{6,8}$"
+        serviceDescription:
+          type: string
+          maxLength: 1500
+        issTaxable:
+          type: integer
+          enum: [1, 4]
+        issWithheld:
+          type: boolean
+        issRate:
+          type: ["string", "null"]
+        estimatedTaxes:
+          oneOf:
+            - $ref: "#/components/schemas/FiscalEstimatedTaxes"
+            - type: "null"
+
+    FiscalEstimatedTaxes:
+      type: object
+      properties:
+        simpleApproxPercent:
+          type: string
+        federal:
+          type: string
+        state:
+          type: string
+        municipal:
+          type: string
+
+    FiscalCityCheck:
+      type: object
+      required: [cod_ibge, nome, uf, padrao_nacional]
+      properties:
+        cod_ibge:
+          type: string
+        nome:
+          type: string
+        uf:
+          type: string
+        padrao_nacional:
+          type: ["boolean", "null"]
+
+    FiscalCityCheckInput:
+      type: object
+      required: [municipalityCodeIbge]
+      properties:
+        municipalityCodeIbge:
+          type: string
+          pattern: "^\\d{7}$"
+
+    FiscalCertificateInput:
+      type: object
+      required: [fileName, fileBase64, password]
+      properties:
+        fileName:
+          type: string
+          maxLength: 100
+        fileBase64:
+          type: string
+          maxLength: 140000
+        password:
+          type: string
+          maxLength: 256
+
+    FiscalActivationInput:
+      type: object
+      required: [environment, enabled]
+      properties:
+        environment:
+          type: string
+          enum: [homologacao, producao]
+        enabled:
+          type: boolean
+        confirmProduction:
+          type: boolean
+
+    FiscalInvoice:
+      type: object
+      required: [id, userId, appointmentId, reference, environment, status]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+        appointmentId:
+          type: integer
+        reference:
+          type: string
+        providerNoteId:
+          type: ["string", "null"]
+        environment:
+          type: string
+        status:
+          type: string
+          enum: [queued, pending, authorized, rejected, cancelled, replaced, cancelling]
+        invoiceNumber:
+          type: ["string", "null"]
+        accessKey:
+          type: ["string", "null"]
+        errorCode:
+          type: ["string", "null"]
+        errorMessage:
+          type: ["string", "null"]
+        authorizedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     NextAvailableResult:
       type: object
