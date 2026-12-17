@@ -37,6 +37,7 @@ AgendaPlay helps barbershops manage bookings, walk-in queues, clients, payments,
 
 - NFS-e uses a separate FiscalAPI company for each shop account; the A1 certificate and its password are relayed to FiscalAPI and are not stored in AgendaPlay.
 - Fiscal invoice references are stable per appointment or walk-in queue entry to prevent duplicate issuance when completion requests retry.
+- NFS-e is optional and disabled by default; the barber can keep using the app without fiscal setup or activation.
 - Production NFS-e stays disabled until the shop completes homologation and explicitly activates production.
 
 ## Product

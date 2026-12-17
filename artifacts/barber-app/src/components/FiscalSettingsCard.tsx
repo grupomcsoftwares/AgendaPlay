@@ -356,7 +356,7 @@ export function FiscalSettingsCard() {
           Nota fiscal de serviço (NFS-e)
         </CardTitle>
         <CardDescription>
-          Cadastre os dados fiscais desta barbearia. Após ativar, a nota será solicitada automaticamente quando o atendimento for concluído.
+          Opcional e desativada por padrão. Não é preciso cadastrar dados fiscais para usar o AgendaPlay; só haverá emissão se o barbeiro configurar a FiscalAPI e ativar a homologação ou a produção.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
