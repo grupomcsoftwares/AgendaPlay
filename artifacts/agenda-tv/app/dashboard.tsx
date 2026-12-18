@@ -41,12 +41,13 @@ const MENU_ITEMS = [
   { id: "services",     label: "Servi\u00e7os",        icon: "scissors" as const,    url: `${PROD_BASE}/services` },
   { id: "barbers",      label: "Barbeiros",       icon: "users" as const,       url: `${PROD_BASE}/barbers` },
   { id: "finance",      label: "Financeiro",      icon: "credit-card" as const, url: `${PROD_BASE}/financial` },
+  { id: "fiscal",       label: "Fiscal",          icon: "file-text" as const,   url: `${PROD_BASE}/fiscal` },
   { id: "subscription", label: "Assinatura",      icon: "credit-card" as const, url: `${PROD_BASE}/subscription` },
   { id: "settings",     label: "Configura\u00e7\u00f5es",   icon: "settings" as const,    url: `${PROD_BASE}/settings` },
   { id: "support",      label: "Suporte",         icon: "instagram" as const, url: "https://www.instagram.com/mc_softwares/", external: true },
 ];
 
-const TV_MENU_ITEMS = MENU_ITEMS.filter(i => i.id !== "settings" && i.id !== "subscription" && i.id !== "support");
+const TV_MENU_ITEMS = MENU_ITEMS.filter(i => i.id !== "fiscal" && i.id !== "settings" && i.id !== "subscription" && i.id !== "support");
 const APP_MENU_ITEMS = MENU_ITEMS.filter(i => i.id !== "queue");
 
 function getMobileRoute(url: string, isTV = false) {
