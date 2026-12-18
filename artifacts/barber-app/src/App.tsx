@@ -17,6 +17,7 @@ import Subscription from "./pages/subscription";
 import Queue from "./pages/queue";
 import Appointments from "./pages/appointments";
 import Financial from "./pages/financial";
+import Fiscal from "./pages/fiscal";
 import Booking from "./pages/booking";
 import CancelBooking from "./pages/cancel";
 import WaitlistOffer from "./pages/waitlist-offer";
@@ -144,6 +145,11 @@ function Router() {
       <Route path="/financial">
         <ProtectedRoute>
           <Sidebar><Financial /></Sidebar>
+        </ProtectedRoute>
+      </Route>
+      <Route path="/fiscal">
+        <ProtectedRoute>
+          <Sidebar><Fiscal /></Sidebar>
         </ProtectedRoute>
       </Route>
       <Route path="/subscription">
